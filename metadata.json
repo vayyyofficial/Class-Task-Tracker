@@ -1,0 +1,6 @@
+{
+  "name": "Class Task Tracker",
+  "description": "Sistem monitoring tugas dan ketuntasan siswa dalam satu kelas terintegrasi dengan Google Sheets dan Google Drive.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
