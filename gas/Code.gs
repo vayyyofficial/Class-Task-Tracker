@@ -435,6 +435,17 @@ function handleStatus_() {
     pdfReady = false;
   }
 
+  var props = PropertiesService.getScriptProperties();
+  var lastTestAt = props.getProperty('LAST_INTEGRATION_TEST_AT') || '';
+  var lastLiveTest = lastTestAt
+    ? {
+        testedAt: lastTestAt,
+        sheetsWriteRead: props.getProperty('LAST_SHEETS_RW') === 'true',
+        driveWriteRead: props.getProperty('LAST_DRIVE_RW') === 'true',
+        pdfReady: props.getProperty('LAST_PDF_READY') === 'true',
+      }
+    : null;
+
   return {
     connected: true,
     spreadsheetId: info.spreadsheetId,
@@ -444,6 +455,7 @@ function handleStatus_() {
     driveFolderName: info.rootFolderName,
     driveFolderUrl: info.rootFolderUrl,
     checkedAt: nowJakarta_(),
+    lastLiveTest: lastLiveTest,
     checklist: {
       appsScript: 'connected',
       googleSheets: ss ? 'connected' : 'error',
@@ -507,6 +519,15 @@ function handleRunIntegrationTest_() {
   tempPdfFile.setTrashed(true);
   tempDocFile.setTrashed(true);
 
+  var testedAt = nowJakarta_();
+  var props = PropertiesService.getScriptProperties();
+  props.setProperties({
+    LAST_INTEGRATION_TEST_AT: testedAt,
+    LAST_SHEETS_RW: String(Boolean(sheetsWriteRead)),
+    LAST_DRIVE_RW: String(Boolean(driveWriteRead)),
+    LAST_PDF_READY: String(Boolean(pdfReady)),
+  });
+
   return {
     sheetsRead: true,
     sheetsWriteRead: sheetsWriteRead,
@@ -518,7 +539,7 @@ function handleRunIntegrationTest_() {
     driveFolderId: info.rootFolderId,
     driveFolderName: info.rootFolderName,
     driveFolderUrl: info.rootFolderUrl,
-    testedAt: nowJakarta_(),
+    testedAt: testedAt,
   };
 }
 

@@ -7,8 +7,31 @@ const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 jam
 const LOGIN_WINDOW_MS = 1000 * 60 * 15; // 15 menit
 const MAX_LOGIN_ATTEMPTS = 5;
 
-const SESSION_SIGNING_KEY =
-  (process.env.SESSION_SECRET || '').trim() || crypto.randomBytes(32).toString('hex');
+function stripSurroundingQuotes(value: string): string {
+  const trimmed = value.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
+function resolveSessionSigningKey(): string {
+  const explicit = stripSurroundingQuotes(process.env.SESSION_SECRET || '');
+  if (explicit) return explicit;
+  const gasSecret = stripSurroundingQuotes(process.env.GAS_SHARED_SECRET || '');
+  if (gasSecret) {
+    return crypto
+      .createHmac('sha256', gasSecret)
+      .update('class-task-tracker:session-signing-key:v1')
+      .digest('hex');
+  }
+  return crypto.randomBytes(32).toString('hex');
+}
+
+const SESSION_SIGNING_KEY = resolveSessionSigningKey();
 
 interface SessionPayload {
   adminId: string;

@@ -27,9 +27,20 @@ export function invalidatePublicCache(): void {
   publicDataCache = null;
 }
 
+function cleanEnvValue(raw: string | undefined): string {
+  const trimmed = (raw || '').trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
 export function getGasConfig(): { url: string; secret: string; configured: boolean; validationError: string | null } {
-  const url = (process.env.GAS_WEB_APP_URL || '').trim();
-  const secret = (process.env.GAS_SHARED_SECRET || '').trim();
+  const url = cleanEnvValue(process.env.GAS_WEB_APP_URL);
+  const secret = cleanEnvValue(process.env.GAS_SHARED_SECRET);
 
   if (!url || !secret) {
     return {
@@ -175,6 +186,12 @@ export async function checkGoogleConnection(): Promise<GoogleConnectionStatus> {
       driveFolderName: string;
       driveFolderUrl: string;
       checkedAt: string;
+      lastLiveTest?: {
+        testedAt?: string;
+        sheetsWriteRead?: boolean;
+        driveWriteRead?: boolean;
+        pdfReady?: boolean;
+      } | null;
       sheetStats?: {
         tasksCount: number;
         taskStatusCount: number;
@@ -185,7 +202,17 @@ export async function checkGoogleConnection(): Promise<GoogleConnectionStatus> {
 
     const hasSheets = Boolean(status.spreadsheetId);
     const hasDrive = Boolean(status.driveFolderId);
-    const validLive = lastLiveTest && lastLiveTest.configUrl === config.url ? lastLiveTest : null;
+    const validMemLive = lastLiveTest && lastLiveTest.configUrl === config.url ? lastLiveTest : null;
+    const validGasLive =
+      status.lastLiveTest && status.lastLiveTest.testedAt
+        ? {
+            testedAt: status.lastLiveTest.testedAt,
+            sheetsWriteRead: Boolean(status.lastLiveTest.sheetsWriteRead),
+            driveWriteRead: Boolean(status.lastLiveTest.driveWriteRead),
+            pdfReady: Boolean(status.lastLiveTest.pdfReady),
+          }
+        : null;
+    const validLive = validMemLive || validGasLive;
 
     const matrix: GoogleConnectionMatrix = {
       appsScript: 'Connected',

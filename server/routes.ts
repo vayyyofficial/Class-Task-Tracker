@@ -147,11 +147,14 @@ export function createApiRouter() {
     }
 
     try {
-      const candidatePaths = [
-        path.resolve(process.cwd(), 'gas', 'Code.gs'),
-        path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'gas', 'Code.gs'),
-        path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'gas', 'Code.gs'),
-      ];
+      const candidatePaths = [path.resolve(process.cwd(), 'gas', 'Code.gs')];
+      if (typeof import.meta !== 'undefined' && import.meta.url) {
+        const currentDir = path.dirname(fileURLToPath(import.meta.url));
+        candidatePaths.push(
+          path.resolve(currentDir, '..', 'gas', 'Code.gs'),
+          path.resolve(currentDir, '..', '..', 'gas', 'Code.gs')
+        );
+      }
       const scriptPath = candidatePaths.find((p) => fs.existsSync(p));
       if (!scriptPath) {
         res.status(404).json({ error: 'File script tidak ditemukan.' });

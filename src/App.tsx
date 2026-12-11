@@ -122,7 +122,32 @@ export default function App() {
     setDataError(null);
     try {
       const [connRes, dashRes, sessionRes] = await Promise.all([
-        api.getConnectionStatus(),
+        api.getConnectionStatus().catch((err): GoogleConnectionStatus => {
+          const message = err instanceof Error ? err.message : 'Endpoint API server tidak merespons.';
+          return {
+            configured: false,
+            connected: false,
+            testedLive: false,
+            needsCodeUpdate: false,
+            spreadsheetId: null,
+            spreadsheetName: null,
+            spreadsheetUrl: null,
+            driveFolderId: null,
+            driveFolderName: null,
+            driveFolderUrl: null,
+            error: `Gagal menghubungi server API (/api/connection/status): ${message}`,
+            actionRequired:
+              'Jika website baru di-deploy ke Netlify, pastikan Environment Variables (GAS_WEB_APP_URL, GAS_SHARED_SECRET, SESSION_SECRET) sudah diisi di Netlify -> Site configuration -> Environment variables lalu klik Trigger deploy -> Clear cache and deploy site.',
+            checkedAt: new Date().toISOString(),
+            matrix: {
+              appsScript: 'Error',
+              googleSheets: 'Error',
+              googleDrive: 'Error',
+              databaseReadWrite: 'Error',
+              pdfExport: 'Not Ready',
+            },
+          };
+        }),
         api.getDashboard().catch((err) => {
           setDataError(err instanceof Error ? err.message : 'Gagal memuat data.');
           return null;
