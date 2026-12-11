@@ -1,7 +1,6 @@
 import 'dotenv/config';
 import path from 'node:path';
 import express from 'express';
-import { createApiRouter } from './server/routes.ts';
 
 async function startServer() {
   const app = express();
@@ -9,9 +8,14 @@ async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '10mb' }));
 
-  app.use('/api', createApiRouter());
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      ok: true,
+      backend: 'supabase',
+      timestamp: new Date().toISOString(),
+    });
+  });
 
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');

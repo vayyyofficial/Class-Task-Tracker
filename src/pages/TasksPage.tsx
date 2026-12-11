@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Archive, Edit2, Eye, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { MASTER_DATA, getAllInstructors } from '../config/masterData';
-import { formatDateId, getDeadlineInfo } from '../lib/format';
 import type { TaskRecord, TaskWithMetrics } from '../types';
+import { formatDateId, getDeadlineInfo } from '../utils/format';
 
 interface TasksPageProps {
   tasks: TaskWithMetrics[];
@@ -233,6 +233,25 @@ export function TasksPage({
                             >
                               <Edit2 className="h-3.5 w-3.5" />
                             </button>
+                            {task.status === 'Archived' ? (
+                              <button
+                                type="button"
+                                onClick={() => onRestoreTask(task)}
+                                aria-label="Pulihkan Tugas"
+                                className="rounded-lg border border-[#E5E5E5] bg-white p-1.5 text-emerald-600 dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-emerald-400"
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => onArchiveTask(task)}
+                                aria-label="Arsipkan Tugas"
+                                className="rounded-lg border border-[#E5E5E5] bg-white p-1.5 text-amber-600 dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-amber-400"
+                              >
+                                <Archive className="h-3.5 w-3.5" />
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => onDeleteTask(task)}

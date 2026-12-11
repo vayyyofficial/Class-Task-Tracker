@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Upload, X } from 'lucide-react';
+import { ExternalLink, FileText, Trash2, Upload, X } from 'lucide-react';
 import {
   MASTER_DATA,
   getActiveStudents,
   getInstructorsForSubject,
 } from '../config/masterData';
-import { api } from '../lib/api';
-import type { TaskLifecycleStatus, TaskRecord } from '../types';
+import { deleteTaskAttachment, uploadTaskAttachment } from '../services/storageService';
+import { createTask, updateTask } from '../services/taskService';
+import type { AdminUserPublic, TaskLifecycleStatus, TaskRecord } from '../types';
+import { isImageUrl, safeHttpUrl } from '../utils/format';
 
 interface TaskFormModalProps {
   open: boolean;
   editingTask: TaskRecord | null;
+  actor: AdminUserPublic | null;
   onClose: () => void;
   onSaved: (message: string) => Promise<void>;
   onError: (message: string) => void;
@@ -27,6 +30,7 @@ function toDatetimeLocalValue(isoOrEmpty: string): string {
 export function TaskFormModal({
   open,
   editingTask,
+  actor,
   onClose,
   onSaved,
   onError,
@@ -37,6 +41,8 @@ export function TaskFormModal({
   const [description, setDescription] = useState('');
   const [sourceUrl, setSourceUrl] = useState('');
   const [attachmentUrl, setAttachmentUrl] = useState('');
+  const [attachmentPath, setAttachmentPath] = useState('');
+  const [attachmentName, setAttachmentName] = useState('');
   const [createdAt, setCreatedAt] = useState('');
   const [deadline, setDeadline] = useState('');
   const [status, setStatus] = useState<TaskLifecycleStatus>('Active');
@@ -57,6 +63,8 @@ export function TaskFormModal({
       setDescription(editingTask.description);
       setSourceUrl(editingTask.sourceUrl);
       setAttachmentUrl(editingTask.attachmentUrl);
+      setAttachmentPath(editingTask.attachmentPath || '');
+      setAttachmentName(editingTask.attachmentName || '');
       setCreatedAt(toDatetimeLocalValue(editingTask.createdAt));
       setDeadline(toDatetimeLocalValue(editingTask.deadline));
       setStatus(editingTask.status);
@@ -69,6 +77,8 @@ export function TaskFormModal({
       setDescription('');
       setSourceUrl('');
       setAttachmentUrl('');
+      setAttachmentPath('');
+      setAttachmentName('');
       setCreatedAt(toDatetimeLocalValue(new Date().toISOString()));
       const nextWeek = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
       nextWeek.setHours(23, 59, 0, 0);
@@ -93,41 +103,49 @@ export function TaskFormModal({
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      onError('Ukuran lampiran maksimal 5 MB.');
-      return;
-    }
+    e.target.value = '';
+    if (!file || !actor) return;
 
     setUploading(true);
     try {
-      const base64Data = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const result = String(reader.result || '');
-          const commaIdx = result.indexOf(',');
-          resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
-        };
-        reader.onerror = () => reject(new Error('Gagal membaca file.'));
-        reader.readAsDataURL(file);
-      });
-
-      const uploaded = await api.uploadAttachment({
-        fileName: file.name,
-        mimeType: file.type || 'application/octet-stream',
-        base64Data,
+      const uploaded = await uploadTaskAttachment(file, actor, {
         taskId: editingTask?.taskId,
+        previousPath: attachmentPath || undefined,
       });
-      setAttachmentUrl(uploaded.driveUrl);
+      setAttachmentUrl(uploaded.publicUrl);
+      setAttachmentPath(uploaded.path);
+      setAttachmentName(uploaded.fileName);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Gagal mengunggah file ke Google Drive.');
+      onError(err instanceof Error ? err.message : 'Gagal mengunggah lampiran ke Supabase Storage.');
     } finally {
       setUploading(false);
     }
   };
 
+  const handleRemoveAttachment = async () => {
+    if (attachmentPath && actor) {
+      setUploading(true);
+      try {
+        await deleteTaskAttachment(attachmentPath, actor, editingTask?.taskId);
+      } catch (err) {
+        onError(err instanceof Error ? err.message : 'Gagal menghapus file lampiran.');
+        setUploading(false);
+        return;
+      } finally {
+        setUploading(false);
+      }
+    }
+    setAttachmentUrl('');
+    setAttachmentPath('');
+    setAttachmentName('');
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!actor) {
+      onError('Sesi admin tidak valid. Silakan login kembali.');
+      return;
+    }
     if (missingMasterData) {
       onError('Data mata pelajaran atau guru tidak valid.');
       return;
@@ -142,19 +160,22 @@ export function TaskFormModal({
         description: description.trim(),
         sourceUrl: sourceUrl.trim(),
         attachmentUrl: attachmentUrl.trim(),
+        attachmentPath: attachmentPath.trim(),
+        attachmentName: attachmentName.trim(),
         createdAt: createdAt ? new Date(createdAt).toISOString() : new Date().toISOString(),
         deadline: deadline ? new Date(deadline).toISOString() : '',
         status,
       };
 
       if (editingTask) {
-        await api.updateTask(editingTask.taskId, {
-          ...payload,
-          expectedUpdatedAt: editingTask.updatedAt,
-        });
-        await onSaved('Tugas berhasil diperbarui di Google Sheets.');
+        await updateTask(
+          editingTask.taskId,
+          { ...payload, expectedUpdatedAt: editingTask.updatedAt },
+          actor
+        );
+        await onSaved('Tugas berhasil diperbarui di database Supabase.');
       } else {
-        await api.createTask(payload);
+        await createTask(payload, actor);
         await onSaved(
           `Tugas "${payload.title}" berhasil dibuat dan status Pending dibuat untuk ${activeStudentsCount} siswa.`
         );
@@ -166,6 +187,8 @@ export function TaskFormModal({
       setSaving(false);
     }
   };
+
+  const safePreviewAttachment = safeHttpUrl(attachmentUrl);
 
   return (
     <div
@@ -295,7 +318,7 @@ export function TaskFormModal({
                 type="url"
                 value={sourceUrl}
                 onChange={(e) => setSourceUrl(e.target.value)}
-                placeholder="https://classroom.google.com/..."
+                placeholder="https://..."
                 className="w-full rounded-lg border border-[#E5E5E5] bg-white px-3.5 py-2.5 text-sm text-[#171717] outline-none focus:border-[#D71920] focus:ring-2 focus:ring-[#D71920]/20 dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-white dark:focus:border-[#EF4444]"
               />
             </div>
@@ -318,19 +341,25 @@ export function TaskFormModal({
 
           <div>
             <label className="mb-1.5 block text-xs font-medium text-[#171717] dark:text-white">
-              Lampiran Google Drive (Opsional)
+              Lampiran Dokumen / Gambar (Supabase Storage · Maks 5 MB)
             </label>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <input
                 type="url"
                 value={attachmentUrl}
-                onChange={(e) => setAttachmentUrl(e.target.value)}
-                placeholder="Tempel link Drive atau unggah file di sebelah kanan"
+                onChange={(e) => {
+                  setAttachmentUrl(e.target.value);
+                  if (!e.target.value) {
+                    setAttachmentPath('');
+                    setAttachmentName('');
+                  }
+                }}
+                placeholder="Tempel URL file atau unggah ke Supabase Storage"
                 className="flex-1 rounded-lg border border-[#E5E5E5] bg-white px-3.5 py-2.5 text-sm text-[#171717] outline-none focus:border-[#D71920] focus:ring-2 focus:ring-[#D71920]/20 dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-white dark:focus:border-[#EF4444]"
               />
               <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#E5E5E5] bg-[#F7F7F8] px-4 py-2.5 text-xs font-medium text-[#171717] transition-colors hover:bg-[#E5E5E5]/60 dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-white dark:hover:bg-[#333333] whitespace-nowrap shrink-0">
                 <Upload className="h-4 w-4" />
-                {uploading ? 'Mengunggah...' : 'Unggah ke Drive'}
+                {uploading ? 'Mengunggah...' : attachmentUrl ? 'Ganti File' : 'Unggah File'}
                 <input
                   type="file"
                   className="hidden"
@@ -340,6 +369,46 @@ export function TaskFormModal({
                 />
               </label>
             </div>
+
+            {safePreviewAttachment && (
+              <div className="mt-2.5 flex items-center justify-between gap-3 rounded-lg border border-[#E5E5E5] bg-[#F7F7F8] p-3 dark:border-[#333333] dark:bg-[#1B1B1B]">
+                <div className="flex min-w-0 items-center gap-3">
+                  {isImageUrl(safePreviewAttachment) ? (
+                    <img
+                      src={safePreviewAttachment}
+                      alt={attachmentName || 'Preview lampiran'}
+                      className="h-11 w-11 shrink-0 rounded-md border border-[#E5E5E5] object-cover dark:border-[#333333]"
+                    />
+                  ) : (
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-white text-[#D71920] dark:bg-[#222222] dark:text-[#EF4444]">
+                      <FileText className="h-5 w-5" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-medium text-[#171717] dark:text-white">
+                      {attachmentName || 'Lampiran Tugas'}
+                    </p>
+                    <a
+                      href={safePreviewAttachment}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-xs text-[#D71920] hover:underline dark:text-[#EF4444]"
+                    >
+                      Buka Preview <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRemoveAttachment}
+                  disabled={uploading}
+                  className="inline-flex items-center gap-1 rounded-md border border-[#D71920]/40 bg-white px-2.5 py-1.5 text-xs font-medium text-[#D71920] hover:bg-[#D71920]/10 dark:border-[#EF4444]/40 dark:bg-[#222222] dark:text-[#EF4444]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Hapus
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="flex items-center justify-end gap-3 border-t border-[#E5E5E5] pt-4 dark:border-[#333333]">

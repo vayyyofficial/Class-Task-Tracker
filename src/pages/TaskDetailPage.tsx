@@ -14,8 +14,13 @@ import {
   Trash2,
 } from 'lucide-react';
 import { MASTER_DATA, getActiveStudents } from '../config/masterData';
-import { downloadBase64Pdf, formatDateId, formatShortDateTime, safeHttpUrl } from '../lib/format';
 import type { PdfExportResult, TaskRecord, TaskStatusRecord, TaskWithMetrics } from '../types';
+import {
+  formatDateId,
+  formatShortDateTime,
+  isImageUrl,
+  safeHttpUrl,
+} from '../utils/format';
 
 interface TaskDetailPageProps {
   task: TaskWithMetrics | null;
@@ -28,7 +33,7 @@ interface TaskDetailPageProps {
   onEditTask: (task: TaskRecord) => void;
   onArchiveTask: (task: TaskWithMetrics) => void;
   onDeleteTask: (task: TaskWithMetrics) => void;
-  onExportPdf: (taskId: string) => Promise<PdfExportResult | null>;
+  onExportPdf: (task: TaskWithMetrics) => Promise<PdfExportResult | null>;
   onOpenWhatsApp: (task: TaskWithMetrics) => void;
 }
 
@@ -121,7 +126,7 @@ export function TaskDetailPage({
   const handlePdfClick = async () => {
     setExportingPdf(true);
     try {
-      const res = await onExportPdf(task.taskId);
+      const res = await onExportPdf(task);
       if (res) {
         setLastPdfResult(res);
       }
@@ -129,6 +134,9 @@ export function TaskDetailPage({
       setExportingPdf(false);
     }
   };
+
+  const safeAttachment = safeHttpUrl(task.attachmentUrl);
+  const safeSource = safeHttpUrl(task.sourceUrl);
 
   return (
     <div className="space-y-6">
@@ -193,43 +201,31 @@ export function TaskDetailPage({
         )}
       </div>
 
-      {/* Hasil Export PDF Terbaru jika baru saja dibuat */}
+      {/* Hasil Export PDF Terbaru */}
       {lastPdfResult && (
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/30">
           <div className="flex items-center gap-3">
             <FileText className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
             <div>
               <p className="text-sm font-medium text-[#171717] dark:text-white">
-                Laporan PDF siap diunduh dan tersimpan di Google Drive
+                Laporan PDF berhasil diunduh dan diarsipkan di Supabase Storage
               </p>
               <p className="font-mono text-xs text-[#737373] dark:text-[#A3A3A3]">
                 {lastPdfResult.fileName}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            {lastPdfResult.base64Pdf && (
-              <button
-                type="button"
-                onClick={() => downloadBase64Pdf(lastPdfResult.base64Pdf!, lastPdfResult.fileName)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-700 whitespace-nowrap shrink-0"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Unduh File PDF
-              </button>
-            )}
-            {safeHttpUrl(lastPdfResult.driveUrl) && (
-              <a
-                href={safeHttpUrl(lastPdfResult.driveUrl)!}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3.5 py-2 text-xs font-medium text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:bg-[#222222] dark:text-emerald-300 whitespace-nowrap shrink-0"
-              >
-                Buka di Google Drive
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-            )}
-          </div>
+          {safeHttpUrl(lastPdfResult.signedUrl) && (
+            <a
+              href={safeHttpUrl(lastPdfResult.signedUrl)!}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3.5 py-2 text-xs font-medium text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:bg-[#222222] dark:text-emerald-300 whitespace-nowrap shrink-0"
+            >
+              Buka Signed Link PDF
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          )}
         </div>
       )}
 
@@ -247,6 +243,16 @@ export function TaskDetailPage({
             {task.description || 'Tidak ada catatan tambahan untuk tugas ini.'}
           </p>
 
+          {safeAttachment && isImageUrl(safeAttachment) && (
+            <div className="mt-4 overflow-hidden rounded-lg border border-[#E5E5E5] bg-[#F7F7F8] p-2 dark:border-[#333333] dark:bg-[#1B1B1B]">
+              <img
+                src={safeAttachment}
+                alt={task.attachmentName || task.title}
+                className="max-h-64 w-full rounded object-contain"
+              />
+            </div>
+          )}
+
           <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[#E5E5E5] pt-4 text-xs text-[#737373] dark:border-[#333333] dark:text-[#A3A3A3]">
             <span>
               Diberikan: <strong className="text-[#171717] dark:text-white">{formatDateId(task.createdAt)}</strong>
@@ -254,9 +260,9 @@ export function TaskDetailPage({
             <span>
               Deadline: <strong className="text-[#171717] dark:text-white">{formatDateId(task.deadline, true)} WIB</strong>
             </span>
-            {safeHttpUrl(task.sourceUrl) && (
+            {safeSource && (
               <a
-                href={safeHttpUrl(task.sourceUrl)!}
+                href={safeSource}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 font-medium text-[#D71920] hover:underline dark:text-[#EF4444]"
@@ -264,14 +270,14 @@ export function TaskDetailPage({
                 Link Sumber <ExternalLink className="h-3 w-3" />
               </a>
             )}
-            {safeHttpUrl(task.attachmentUrl) && (
+            {safeAttachment && (
               <a
-                href={safeHttpUrl(task.attachmentUrl)!}
+                href={safeAttachment}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 font-medium text-[#D71920] hover:underline dark:text-[#EF4444]"
               >
-                Lampiran Drive <ExternalLink className="h-3 w-3" />
+                {task.attachmentName ? `Lampiran: ${task.attachmentName}` : 'Buka Lampiran'} <ExternalLink className="h-3 w-3" />
               </a>
             )}
           </div>
@@ -330,7 +336,7 @@ export function TaskDetailPage({
               </h2>
               <p className="mt-0.5 text-xs text-[#737373] dark:text-[#A3A3A3]">
                 {isAdmin
-                  ? 'Centang kotak aksi untuk menyimpan status siswa langsung ke Google Sheets.'
+                  ? 'Centang kotak aksi untuk menyimpan status siswa langsung ke PostgreSQL Supabase.'
                   : 'Mode tampilan publik (hanya baca). Login sebagai Sekretaris atau Admin untuk memperbarui status.'}
               </p>
             </div>

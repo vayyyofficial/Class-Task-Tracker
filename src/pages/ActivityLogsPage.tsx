@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Search } from 'lucide-react';
-import { api } from '../lib/api';
-import { formatShortDateTime } from '../lib/format';
+import { fetchActivityLogs } from '../services/activityLogService';
 import type { ActivityLogRecord } from '../types';
+import { formatShortDateTime } from '../utils/format';
 
 interface ActivityLogsPageProps {
   onError: (msg: string) => void;
@@ -17,8 +17,8 @@ export function ActivityLogsPage({ onError }: ActivityLogsPageProps) {
   const fetchLogs = async () => {
     setLoading(true);
     try {
-      const res = await api.getActivityLogs();
-      setLogs(res.logs);
+      const data = await fetchActivityLogs(250);
+      setLogs(data);
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Gagal memuat Activity Log.');
     } finally {
@@ -59,7 +59,7 @@ export function ActivityLogsPage({ onError }: ActivityLogsPageProps) {
             Activity Log
           </h1>
           <p className="mt-1 text-sm text-[#737373] dark:text-[#A3A3A3]">
-            Rekam jejak seluruh perubahan tugas, status siswa, laporan PDF, dan administrasi di Google Sheets.
+            Rekam jejak seluruh perubahan tugas, status siswa, lampiran, laporan PDF, dan administrasi di PostgreSQL Supabase.
           </p>
         </div>
 
@@ -103,7 +103,7 @@ export function ActivityLogsPage({ onError }: ActivityLogsPageProps) {
       <div className="overflow-hidden rounded-xl border border-[#E5E5E5] bg-white dark:border-[#333333] dark:bg-[#222222]">
         {loading ? (
           <div className="p-10 text-center text-sm text-[#737373] dark:text-[#A3A3A3]">
-            Memuat riwayat aktivitas dari Google Sheets...
+            Memuat riwayat aktivitas dari PostgreSQL Supabase...
           </div>
         ) : filtered.length === 0 ? (
           <div className="p-10 text-center text-sm text-[#737373] dark:text-[#A3A3A3]">

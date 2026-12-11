@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Copy,
@@ -7,16 +7,35 @@ import {
   FileSpreadsheet,
   FileText,
   MessageSquare,
+  Trash2,
 } from 'lucide-react';
 import { MASTER_DATA, getActiveStudents } from '../config/masterData';
-import { api } from '../lib/api';
-import { buildWhatsAppAnnouncement, downloadBase64Pdf, formatDateId, safeHttpUrl } from '../lib/format';
-import type { PdfExportResult, TaskStatusRecord, TaskWithMetrics } from '../types';
+import {
+  deleteReportExport,
+  fetchReportExports,
+  savePdfReportToStorage,
+} from '../services/storageService';
+import type {
+  AdminUserPublic,
+  ReportExportRecord,
+  TaskStatusRecord,
+  TaskWithMetrics,
+} from '../types';
+import {
+  buildWhatsAppAnnouncement,
+  downloadBlob,
+  formatDateId,
+  formatFileSize,
+  formatShortDateTime,
+  safeHttpUrl,
+} from '../utils/format';
+import { generateAllTasksPdfBlob, generateSingleTaskPdfBlob } from '../utils/pdfGenerator';
 
 interface ReportsPageProps {
   tasks: TaskWithMetrics[];
   statuses: TaskStatusRecord[];
   connected: boolean;
+  actor: AdminUserPublic;
   onSuccess: (msg: string) => void;
   onError: (msg: string) => void;
 }
@@ -25,6 +44,7 @@ export function ReportsPage({
   tasks,
   statuses,
   connected,
+  actor,
   onSuccess,
   onError,
 }: ReportsPageProps) {
@@ -36,12 +56,34 @@ export function ReportsPage({
 
   const [exportingAll, setExportingAll] = useState(false);
   const [exportingTaskId, setExportingTaskId] = useState<string | null>(null);
-  const [pdfHistory, setPdfHistory] = useState<PdfExportResult[]>([]);
+  const [pdfHistory, setPdfHistory] = useState<ReportExportRecord[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(true);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [selectedWaTaskId, setSelectedWaTaskId] = useState<string>(
     activeTasks[0]?.taskId || ''
   );
   const [copiedWa, setCopiedWa] = useState(false);
+
+  const loadHistory = async () => {
+    if (!connected) {
+      setLoadingHistory(false);
+      return;
+    }
+    setLoadingHistory(true);
+    try {
+      const list = await fetchReportExports(25);
+      setPdfHistory(list.filter((item) => item.exportType !== 'DATABASE_BACKUP'));
+    } catch {
+      // Abaikan jika bucket/tabel belum siap
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
+  useEffect(() => {
+    loadHistory();
+  }, [connected]);
 
   const selectedWaTask = useMemo(
     () => activeTasks.find((t) => t.taskId === selectedWaTaskId) || activeTasks[0] || null,
@@ -64,9 +106,34 @@ export function ReportsPage({
   const handleExportAll = async () => {
     setExportingAll(true);
     try {
-      const result = await api.exportAllTasksPdf();
-      setPdfHistory((prev) => [result, ...prev]);
-      onSuccess(`PDF "${result.fileName}" berhasil dibuat dan disimpan ke Google Drive.`);
+      const { blob, fileName } = generateAllTasksPdfBlob(tasks, statuses);
+      downloadBlob(blob, fileName);
+
+      const saved = await savePdfReportToStorage({
+        exportType: 'ALL_TASKS_PDF',
+        blob,
+        fileName,
+        actor,
+      });
+
+      setPdfHistory((prev) => [
+        {
+          exportId: saved.exportId,
+          exportType: 'ALL_TASKS_PDF',
+          taskId: null,
+          fileName: saved.fileName,
+          storageBucket: 'task-reports',
+          storagePath: saved.storagePath,
+          fileSizeBytes: blob.size,
+          createdBy: actor.adminId,
+          createdByName: actor.fullName,
+          createdAt: saved.createdAt,
+          signedUrl: saved.signedUrl,
+        },
+        ...prev,
+      ]);
+
+      onSuccess(`PDF "${fileName}" diunduh dan diarsipkan di bucket privat Supabase Storage.`);
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Gagal membuat laporan PDF seluruh tugas.');
     } finally {
@@ -74,16 +141,55 @@ export function ReportsPage({
     }
   };
 
-  const handleExportSingle = async (taskId: string) => {
-    setExportingTaskId(taskId);
+  const handleExportSingle = async (task: TaskWithMetrics) => {
+    setExportingTaskId(task.taskId);
     try {
-      const result = await api.exportTaskPdf(taskId);
-      setPdfHistory((prev) => [result, ...prev]);
-      onSuccess(`PDF "${result.fileName}" berhasil dibuat dan disimpan ke Google Drive.`);
+      const { blob, fileName } = generateSingleTaskPdfBlob(task, statuses);
+      downloadBlob(blob, fileName);
+
+      const saved = await savePdfReportToStorage({
+        exportType: 'TASK_PDF',
+        taskId: task.taskId,
+        blob,
+        fileName,
+        actor,
+      });
+
+      setPdfHistory((prev) => [
+        {
+          exportId: saved.exportId,
+          exportType: 'TASK_PDF',
+          taskId: task.taskId,
+          fileName: saved.fileName,
+          storageBucket: 'task-reports',
+          storagePath: saved.storagePath,
+          fileSizeBytes: blob.size,
+          createdBy: actor.adminId,
+          createdByName: actor.fullName,
+          createdAt: saved.createdAt,
+          signedUrl: saved.signedUrl,
+        },
+        ...prev,
+      ]);
+
+      onSuccess(`PDF "${fileName}" diunduh dan diarsipkan di Supabase Storage.`);
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Gagal membuat laporan PDF tugas.');
     } finally {
       setExportingTaskId(null);
+    }
+  };
+
+  const handleDeleteExport = async (item: ReportExportRecord) => {
+    setDeletingId(item.exportId);
+    try {
+      await deleteReportExport(item, actor);
+      setPdfHistory((prev) => prev.filter((x) => x.exportId !== item.exportId));
+      onSuccess(`Arsip PDF "${item.fileName}" dihapus dari Supabase Storage.`);
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Gagal menghapus arsip laporan.');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -102,7 +208,7 @@ export function ReportsPage({
             Laporan PDF & Pengumuman WhatsApp
           </h1>
           <p className="mt-1 text-sm text-[#737373] dark:text-[#A3A3A3]">
-            Hasilkan laporan PDF ukuran A4 ({activeStudents.length} siswa {MASTER_DATA.className}) langsung dari Google Sheets dan simpan ke Google Drive.
+            Hasilkan laporan PDF ukuran A4 ({activeStudents.length} siswa {MASTER_DATA.className}) dan arsipkan secara aman ke bucket privat Supabase Storage.
           </p>
         </div>
 
@@ -117,51 +223,50 @@ export function ReportsPage({
         </button>
       </div>
 
-      {/* Hasil PDF yang Baru Dibuat */}
-      {pdfHistory.length > 0 && (
+      {/* Arsip PDF Privat di Supabase Storage */}
+      {!loadingHistory && pdfHistory.length > 0 && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-5 dark:border-emerald-900/60 dark:bg-emerald-950/25">
           <h2 className="font-display text-sm font-semibold text-[#171717] dark:text-white">
-            File PDF Tersimpan di Google Drive
+            Arsip Laporan PDF (Supabase Storage · Private Bucket Signed URL)
           </h2>
           <div className="mt-3 space-y-2.5">
             {pdfHistory.map((item) => (
               <div
-                key={item.fileId}
+                key={item.exportId}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-white px-4 py-3 dark:border-emerald-900/50 dark:bg-[#222222]"
               >
-                <div className="flex items-center gap-3">
-                  <FileText className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                  <div>
-                    <div className="font-mono text-xs font-medium text-[#171717] dark:text-white">
+                <div className="flex min-w-0 items-center gap-3">
+                  <FileText className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <div className="min-w-0">
+                    <div className="truncate font-mono text-xs font-medium text-[#171717] dark:text-white">
                       {item.fileName}
                     </div>
                     <div className="text-xs text-[#737373] dark:text-[#A3A3A3]">
-                      ID Drive: {item.fileId}
+                      {formatFileSize(item.fileSizeBytes)} · oleh {item.createdByName} · {formatShortDateTime(item.createdAt)}
                     </div>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  {item.base64Pdf && (
-                    <button
-                      type="button"
-                      onClick={() => downloadBase64Pdf(item.base64Pdf!, item.fileName)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 whitespace-nowrap shrink-0"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      Download
-                    </button>
-                  )}
-                  {safeHttpUrl(item.driveUrl) && (
+                  {safeHttpUrl(item.signedUrl) && (
                     <a
-                      href={safeHttpUrl(item.driveUrl)!}
+                      href={safeHttpUrl(item.signedUrl)!}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E5] bg-white px-3 py-1.5 text-xs font-medium text-[#171717] hover:bg-[#F7F7F8] dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-white dark:hover:bg-[#333333] whitespace-nowrap shrink-0"
                     >
-                      Buka Link Drive
+                      Unduh (Signed URL)
                       <ExternalLink className="h-3.5 w-3.5" />
                     </a>
                   )}
+                  <button
+                    type="button"
+                    disabled={deletingId === item.exportId}
+                    onClick={() => handleDeleteExport(item)}
+                    aria-label={`Hapus ${item.fileName}`}
+                    className="rounded-lg border border-[#D71920]/40 bg-white p-1.5 text-[#D71920] hover:bg-[#D71920]/10 disabled:opacity-50 dark:border-[#EF4444]/40 dark:bg-[#1B1B1B] dark:text-[#EF4444]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               </div>
             ))}
@@ -198,7 +303,7 @@ export function ReportsPage({
                   <button
                     type="button"
                     disabled={!connected || exportingTaskId === task.taskId}
-                    onClick={() => handleExportSingle(task.taskId)}
+                    onClick={() => handleExportSingle(task)}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E5] bg-white px-3 py-1.5 text-xs font-medium text-[#171717] hover:bg-[#F7F7F8] disabled:opacity-50 dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-white dark:hover:bg-[#333333] whitespace-nowrap shrink-0"
                   >
                     <Download className="h-3.5 w-3.5" />

@@ -9,7 +9,7 @@
  * - Tidak ada menu tambah/edit/hapus siswa, guru, atau mapel di dalam UI.
  * - Identitas `studentId` diturunkan secara stabil dari nama lengkap siswa
  *   (terpisah dari `studentNumber`), sehingga perubahan urutan daftar tidak
- *   mengubah ID siswa di Google Sheets.
+ *   mengubah ID siswa di database Supabase.
  * ============================================================================
  */
 

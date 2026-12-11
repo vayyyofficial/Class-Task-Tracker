@@ -12,10 +12,13 @@ export interface TaskRecord {
   description: string;
   sourceUrl: string;
   attachmentUrl: string;
+  attachmentPath: string;
+  attachmentName: string;
   createdAt: string;
   deadline: string;
   status: TaskLifecycleStatus;
   createdBy: string;
+  createdByName: string;
   updatedAt: string;
 }
 
@@ -41,7 +44,7 @@ export interface TaskWithMetrics extends TaskRecord {
 export interface ActivityLogRecord {
   logId: string;
   adminId: string;
-  adminName?: string;
+  adminName: string;
   action: string;
   taskId: string;
   studentId: string;
@@ -52,42 +55,49 @@ export interface ActivityLogRecord {
 export interface AdminUserPublic {
   adminId: string;
   username: string;
+  email: string;
   fullName: string;
   role: AdminRole;
+  avatarUrl: string;
+  avatarPath: string;
   isActive: boolean;
   createdAt: string;
   lastLoginAt: string;
   createdBy: string;
 }
 
-export interface GoogleConnectionMatrix {
-  appsScript: 'Connected' | 'Error';
-  googleSheets: 'Connected' | 'Error';
-  googleDrive: 'Connected' | 'Error';
-  databaseReadWrite: 'Connected' | 'Error';
-  pdfExport: 'Ready' | 'Not Ready';
+export type SupabaseCheckState = 'Connected' | 'Error' | 'Ready' | 'Not Ready';
+
+export interface SupabaseConnectionMatrix {
+  clientConfig: 'Connected' | 'Error';
+  postgresDatabase: 'Connected' | 'Error';
+  supabaseAuth: 'Connected' | 'Error';
+  supabaseStorage: 'Connected' | 'Error';
+  pdfAndRealtime: 'Ready' | 'Not Ready';
 }
 
-export interface GoogleConnectionStatus {
+export interface SupabaseConnectionStatus {
   configured: boolean;
   connected: boolean;
   testedLive: boolean;
-  needsCodeUpdate?: boolean;
-  spreadsheetId: string | null;
-  spreadsheetName: string | null;
-  spreadsheetUrl: string | null;
-  driveFolderId: string | null;
-  driveFolderName: string | null;
-  driveFolderUrl: string | null;
+  projectUrl: string | null;
   error: string | null;
-  actionRequired?: string | null;
+  actionRequired: string | null;
   checkedAt: string;
-  matrix: GoogleConnectionMatrix;
-  sheetStats?: {
+  matrix: SupabaseConnectionMatrix;
+  dbStats?: {
+    studentsCount: number;
+    teachersCount: number;
+    subjectsCount: number;
     tasksCount: number;
     taskStatusCount: number;
     activityLogsCount: number;
-    adminsCount: number;
+    reportExportsCount: number;
+  };
+  storageBuckets?: {
+    taskAttachments: boolean;
+    profileAvatars: boolean;
+    taskReports: boolean;
   };
 }
 
@@ -95,19 +105,45 @@ export interface AuthSessionState {
   authenticated: boolean;
   needsBootstrap: boolean;
   admin: AdminUserPublic | null;
+  pendingProfileActivation?: boolean;
+  pendingEmail?: string | null;
+}
+
+export type ReportExportType = 'TASK_PDF' | 'ALL_TASKS_PDF' | 'DATABASE_BACKUP';
+
+export interface ReportExportRecord {
+  exportId: string;
+  exportType: ReportExportType;
+  taskId: string | null;
+  fileName: string;
+  storageBucket: string;
+  storagePath: string;
+  fileSizeBytes: number;
+  createdBy: string;
+  createdByName: string;
+  createdAt: string;
+  signedUrl?: string;
 }
 
 export interface PdfExportResult {
-  fileId: string;
+  exportId: string;
   fileName: string;
-  driveUrl: string;
-  base64Pdf?: string;
+  storagePath: string;
+  signedUrl: string;
   createdAt: string;
 }
 
 export interface BackupResult {
-  fileId: string;
+  exportId: string;
   fileName: string;
-  driveUrl: string;
+  storagePath: string;
+  signedUrl: string;
   createdAt: string;
+}
+
+export interface StorageUploadResult {
+  bucket: string;
+  path: string;
+  publicUrl: string;
+  fileName: string;
 }

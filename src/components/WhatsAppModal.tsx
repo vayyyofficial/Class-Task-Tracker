@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Check, Copy, ExternalLink, MessageSquare, X } from 'lucide-react';
 import { MASTER_DATA, getActiveStudents } from '../config/masterData';
-import { buildWhatsAppAnnouncement } from '../lib/format';
 import type { TaskStatusRecord, TaskWithMetrics } from '../types';
+import { buildWhatsAppAnnouncement } from '../utils/format';
 
 interface WhatsAppModalProps {
   open: boolean;

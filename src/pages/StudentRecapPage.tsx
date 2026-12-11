@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Search, UserCheck } from 'lucide-react';
 import { MASTER_DATA, getActiveStudents } from '../config/masterData';
-import { formatDateId, getDeadlineInfo } from '../lib/format';
 import type { TaskStatusRecord, TaskWithMetrics } from '../types';
+import { formatDateId, getDeadlineInfo } from '../utils/format';
 
 interface StudentRecapPageProps {
   tasks: TaskWithMetrics[];
