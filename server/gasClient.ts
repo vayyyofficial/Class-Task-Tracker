@@ -1,3 +1,4 @@
+import { readServerEnv } from './env.ts';
 import type { GoogleConnectionMatrix, GoogleConnectionStatus } from '../src/types/index.ts';
 
 interface GasResponse<T = unknown> {
@@ -27,20 +28,9 @@ export function invalidatePublicCache(): void {
   publicDataCache = null;
 }
 
-function cleanEnvValue(raw: string | undefined): string {
-  const trimmed = (raw || '').trim();
-  if (
-    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
-    (trimmed.startsWith("'") && trimmed.endsWith("'"))
-  ) {
-    return trimmed.slice(1, -1).trim();
-  }
-  return trimmed;
-}
-
 export function getGasConfig(): { url: string; secret: string; configured: boolean; validationError: string | null } {
-  const url = cleanEnvValue(process.env.GAS_WEB_APP_URL);
-  const secret = cleanEnvValue(process.env.GAS_SHARED_SECRET);
+  const url = readServerEnv('GAS_WEB_APP_URL', 'APPS_SCRIPT_URL');
+  const secret = readServerEnv('GAS_SHARED_SECRET', 'APPS_SCRIPT_SECRET');
 
   if (!url || !secret) {
     return {
@@ -48,10 +38,10 @@ export function getGasConfig(): { url: string; secret: string; configured: boole
       secret,
       configured: false,
       validationError: !url && !secret
-        ? 'GAS_WEB_APP_URL dan GAS_SHARED_SECRET belum diatur di Secrets server.'
+        ? 'GAS_WEB_APP_URL dan GAS_SHARED_SECRET belum diatur pada Environment Variables server/Netlify.'
         : !url
-          ? 'GAS_WEB_APP_URL belum diatur di Secrets server.'
-          : 'GAS_SHARED_SECRET belum diatur di Secrets server.',
+          ? 'GAS_WEB_APP_URL belum diatur pada Environment Variables server/Netlify.'
+          : 'GAS_SHARED_SECRET belum diatur pada Environment Variables server/Netlify.',
     };
   }
 

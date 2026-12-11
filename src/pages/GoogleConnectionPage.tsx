@@ -140,18 +140,21 @@ export function GoogleConnectionPage({
 
     if (!status?.configured) {
       steps.push({
-        title: 'Tambahkan Variabel Koneksi Google Apps Script',
+        title: 'Tambahkan Environment Variables Server / Netlify',
         instructions: [
           {
-            text: 'Buka menu Settings -> Secrets pada dashboard AI Studio.',
+            text: 'Jika di-deploy di Netlify: buka Site configuration -> Environment variables -> Add a variable (Scopes: All scopes / Functions). Untuk lokal, isi file .env.',
           },
           {
-            text: 'Tambahkan secret bernama GAS_WEB_APP_URL berisi URL Web App Deployment Google Apps Script Anda.',
+            text: 'Tambahkan variabel GAS_WEB_APP_URL berisi URL Web App Deployment Google Apps Script Anda (https://script.google.com/macros/s/.../exec).',
             linkLabel: 'Buka Google Apps Script',
             linkHref: 'https://script.google.com',
           },
           {
-            text: 'Tambahkan secret bernama GAS_SHARED_SECRET dengan nilai yang sama persis dengan Script Property SHARED_SECRET di Apps Script.',
+            text: 'Tambahkan variabel GAS_SHARED_SECRET dengan nilai yang sama persis dengan Script Property SHARED_SECRET di Apps Script.',
+          },
+          {
+            text: 'Setelah variabel disimpan di Netlify, buka tab Deploys -> Trigger deploy -> Clear cache and deploy site agar Netlify Functions membaca konfigurasi baru.',
           },
         ],
       });

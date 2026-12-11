@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
+import { readServerEnv } from './env.ts';
 import type { AdminRole, AdminUserPublic } from '../src/types/index.ts';
 
 const SESSION_COOKIE_NAME = 'ctt_admin_session';
@@ -7,31 +8,23 @@ const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 jam
 const LOGIN_WINDOW_MS = 1000 * 60 * 15; // 15 menit
 const MAX_LOGIN_ATTEMPTS = 5;
 
-function stripSurroundingQuotes(value: string): string {
-  const trimmed = value.trim();
-  if (
-    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
-    (trimmed.startsWith("'") && trimmed.endsWith("'"))
-  ) {
-    return trimmed.slice(1, -1).trim();
-  }
-  return trimmed;
-}
+let ephemeralFallbackKey: string | null = null;
 
-function resolveSessionSigningKey(): string {
-  const explicit = stripSurroundingQuotes(process.env.SESSION_SECRET || '');
+function getSessionSigningKey(): string {
+  const explicit = readServerEnv('SESSION_SECRET', 'ADMIN_AUTH_SECRET');
   if (explicit) return explicit;
-  const gasSecret = stripSurroundingQuotes(process.env.GAS_SHARED_SECRET || '');
+  const gasSecret = readServerEnv('GAS_SHARED_SECRET', 'APPS_SCRIPT_SECRET');
   if (gasSecret) {
     return crypto
       .createHmac('sha256', gasSecret)
       .update('class-task-tracker:session-signing-key:v1')
       .digest('hex');
   }
-  return crypto.randomBytes(32).toString('hex');
+  if (!ephemeralFallbackKey) {
+    ephemeralFallbackKey = crypto.randomBytes(32).toString('hex');
+  }
+  return ephemeralFallbackKey;
 }
-
-const SESSION_SIGNING_KEY = resolveSessionSigningKey();
 
 interface SessionPayload {
   adminId: string;
@@ -84,7 +77,7 @@ export function signSessionToken(admin: AdminUserPublic): string {
   };
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const sig = crypto
-    .createHmac('sha256', SESSION_SIGNING_KEY)
+    .createHmac('sha256', getSessionSigningKey())
     .update(encoded)
     .digest('base64url');
   return `${encoded}.${sig}`;
@@ -97,7 +90,7 @@ export function verifySessionToken(token: string): SessionPayload | null {
   if (!encoded || !sig) return null;
 
   const expectedSig = crypto
-    .createHmac('sha256', SESSION_SIGNING_KEY)
+    .createHmac('sha256', getSessionSigningKey())
     .update(encoded)
     .digest('base64url');
 
