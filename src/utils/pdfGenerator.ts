@@ -74,6 +74,8 @@ export function generateSingleTaskPdfBlob(
   doc.setTextColor(80, 80, 80);
   doc.text(`Mata Pelajaran : ${task.subjectName} (${task.subjectCode})`, 18, 52);
   doc.text(`Guru / Pengajar : ${task.teacherName}`, 18, 57);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(23, 23, 23);
   doc.text(`Deadline        : ${formatDateId(task.deadline, true)} WIB`, 18, 62);
 
   doc.setFont('helvetica', 'bold');

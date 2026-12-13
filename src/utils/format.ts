@@ -99,7 +99,7 @@ export function buildWhatsAppAnnouncement(
     `Mata Pelajaran: ${task.subjectName}`,
     `Tugas: ${task.title}`,
     `Guru: ${task.teacherName}`,
-    `Deadline: ${deadlineText} WIB`,
+    `*Deadline: ${deadlineText} WIB*`,
     '',
   ];
 

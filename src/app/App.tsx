@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { ToastContainer } from '../components/common/ToastContainer';
@@ -64,6 +64,9 @@ export default function App() {
   const [waTask, setWaTask] = useState<TaskWithMetrics | null>(null);
   const [confirmState, setConfirmState] = useState<PendingConfirmState | null>(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
+  const statusMutationSeqRef = useRef<Map<string, number>>(new Map());
+  const statusesRef = useRef(statuses);
+  statusesRef.current = statuses;
 
   const selectedTask = useMemo(
     () => tasksWithMetrics.find((t) => t.taskId === selectedTaskId) || null,
@@ -171,29 +174,63 @@ export default function App() {
     nextStatus: 'Completed' | 'Pending'
   ) => {
     if (!selectedTask || !admin) return;
+    const taskId = selectedTask.taskId;
+    const key = `${taskId}:${studentId}`;
+    const seq = (statusMutationSeqRef.current.get(key) || 0) + 1;
+    statusMutationSeqRef.current.set(key, seq);
+
+    const previousRecord =
+      statusesRef.current.find((s) => s.taskId === taskId && s.studentId === studentId) || null;
+
+    const optimisticRecord = {
+      taskId,
+      studentId,
+      completionStatus: nextStatus,
+      completedAt: nextStatus === 'Completed' ? new Date().toISOString() : '',
+      markedBy: nextStatus === 'Completed' ? admin.fullName : '',
+      notes: previousRecord?.notes || '',
+    };
+
+    const applyRecord = (record: typeof optimisticRecord) => {
+      setStatuses((prev) => {
+        const idx = prev.findIndex((s) => s.taskId === taskId && s.studentId === studentId);
+        if (idx >= 0) {
+          const updated = [...prev];
+          updated[idx] = record;
+          return updated;
+        }
+        return [...prev, record];
+      });
+    };
+
+    applyRecord(optimisticRecord);
+
     try {
       const updatedRecord = await databaseRepository.updateStudentStatus(
-        selectedTask.taskId,
+        taskId,
         studentId,
         nextStatus
       );
-      setStatuses((prev) => {
-        const idx = prev.findIndex(
-          (s) => s.taskId === selectedTask.taskId && s.studentId === studentId
-        );
-        if (idx >= 0) {
-          const updated = [...prev];
-          updated[idx] = updatedRecord;
-          return updated;
-        }
-        return [...prev, updatedRecord];
-      });
-      pushToast(
-        'success',
-        `Status diperbarui menjadi ${nextStatus === 'Completed' ? 'Selesai' : 'Belum Selesai'}.`
-      );
+      if (statusMutationSeqRef.current.get(key) === seq) {
+        applyRecord(updatedRecord);
+      }
     } catch (err) {
+      if (statusMutationSeqRef.current.get(key) === seq) {
+        setStatuses((prev) => {
+          if (previousRecord) {
+            const idx = prev.findIndex((s) => s.taskId === taskId && s.studentId === studentId);
+            if (idx >= 0) {
+              const reverted = [...prev];
+              reverted[idx] = previousRecord;
+              return reverted;
+            }
+            return [...prev, previousRecord];
+          }
+          return prev.filter((s) => !(s.taskId === taskId && s.studentId === studentId));
+        });
+      }
       pushToast('error', err instanceof Error ? err.message : 'Gagal memperbarui status siswa.');
+      throw err;
     }
   };
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   ArrowLeft,
@@ -54,8 +54,17 @@ export function TaskDetailPage({
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'COMPLETED' | 'PENDING'>('ALL');
   const [sortBy, setSortBy] = useState<'ABSEN' | 'NAME_ASC' | 'NAME_DESC'>('ABSEN');
-  const [pendingStudentId, setPendingStudentId] = useState<string | null>(null);
+  const [savingMap, setSavingMap] = useState<Record<string, 'saving' | 'saved'>>({});
+  const savedTimersRef = useRef<Map<string, number>>(new Map());
   const [exportingPdf, setExportingPdf] = useState(false);
+
+  useEffect(() => {
+    const timers = savedTimersRef.current;
+    return () => {
+      timers.forEach((timerId) => window.clearTimeout(timerId));
+      timers.clear();
+    };
+  }, []);
   const [lastPdfResult, setLastPdfResult] = useState<PdfExportResult | null>(null);
 
   const activeStudents = useMemo(() => getActiveStudents(MASTER_DATA), []);
@@ -114,12 +123,30 @@ export function TaskDetailPage({
   }
 
   const handleCheckboxChange = async (studentId: string, currentlyCompleted: boolean) => {
-    if (!isAdmin) return;
-    setPendingStudentId(studentId);
+    if (!isAdmin || savingMap[studentId] === 'saving') return;
+    const prevTimer = savedTimersRef.current.get(studentId);
+    if (prevTimer) window.clearTimeout(prevTimer);
+
+    setSavingMap((prev) => ({ ...prev, [studentId]: 'saving' }));
     try {
       await onToggleStudent(studentId, currentlyCompleted ? 'Pending' : 'Completed');
-    } finally {
-      setPendingStudentId(null);
+      setSavingMap((prev) => ({ ...prev, [studentId]: 'saved' }));
+      const timerId = window.setTimeout(() => {
+        setSavingMap((prev) => {
+          if (prev[studentId] !== 'saved') return prev;
+          const next = { ...prev };
+          delete next[studentId];
+          return next;
+        });
+        savedTimersRef.current.delete(studentId);
+      }, 2000);
+      savedTimersRef.current.set(studentId, timerId);
+    } catch {
+      setSavingMap((prev) => {
+        const next = { ...prev };
+        delete next[studentId];
+        return next;
+      });
     }
   };
 
@@ -442,7 +469,8 @@ export function TaskDetailPage({
             <div className="divide-y divide-[#E5E5E5]/70 sm:hidden dark:divide-[#333333]">
               {studentRows.map(({ student, completionStatus, completedAt, markedBy }) => {
                 const isDone = completionStatus === 'Completed';
-                const isUpdating = pendingStudentId === student.studentId;
+                const saveState = savingMap[student.studentId];
+                const isUpdating = saveState === 'saving';
                 return (
                   <div key={student.studentId} className="flex items-center justify-between gap-3 px-4 py-3.5">
                     <div className="min-w-0">
@@ -462,6 +490,12 @@ export function TaskDetailPage({
                         >
                           {isDone ? 'Selesai' : 'Belum Selesai'}
                         </span>
+                        {saveState === 'saving' && (
+                          <span className="ml-2 text-[11px] text-[#737373] dark:text-[#A3A3A3]">· Menyimpan...</span>
+                        )}
+                        {saveState === 'saved' && (
+                          <span className="ml-2 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">· Tersimpan</span>
+                        )}
                         {isDone && completedAt ? ` · ${formatShortDateTime(completedAt)}` : ''}
                         {isDone && markedBy ? ` (${markedBy})` : ''}
                       </p>
@@ -496,7 +530,8 @@ export function TaskDetailPage({
                 <tbody className="divide-y divide-[#E5E5E5]/70 dark:divide-[#333333]">
                   {studentRows.map(({ student, completionStatus, completedAt, markedBy }) => {
                     const isDone = completionStatus === 'Completed';
-                    const isUpdating = pendingStudentId === student.studentId;
+                    const saveState = savingMap[student.studentId];
+                    const isUpdating = saveState === 'saving';
                     return (
                       <tr
                         key={student.studentId}
@@ -511,15 +546,23 @@ export function TaskDetailPage({
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <span
-                            className={`text-xs font-medium ${
-                              isDone
-                                ? 'text-emerald-700 dark:text-emerald-400'
-                                : 'text-amber-700 dark:text-amber-400'
-                            }`}
-                          >
-                            {isDone ? 'Selesai' : 'Belum Selesai'}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`text-xs font-medium ${
+                                isDone
+                                  ? 'text-emerald-700 dark:text-emerald-400'
+                                  : 'text-amber-700 dark:text-amber-400'
+                              }`}
+                            >
+                              {isDone ? 'Selesai' : 'Belum Selesai'}
+                            </span>
+                            {saveState === 'saving' && (
+                              <span className="text-[11px] text-[#737373] dark:text-[#A3A3A3]">Menyimpan...</span>
+                            )}
+                            {saveState === 'saved' && (
+                              <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">Tersimpan</span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-4 py-3">
                           <div className="font-mono text-xs tabular-nums text-[#737373] dark:text-[#A3A3A3]">

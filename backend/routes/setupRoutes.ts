@@ -91,7 +91,7 @@ async function authorizeSetupAction(req: import('express').Request): Promise<{
   };
 }
 
-setupRouter.get('/setup/status', async (_req, res) => {
+setupRouter.get('/setup/status', async (req, res) => {
   const envDiag = getConfigurationDiagnostics();
   if (!envDiag.configured) {
     res.json({ ok: true, data: buildUnconfiguredStatus() });
@@ -99,12 +99,35 @@ setupRouter.get('/setup/status', async (_req, res) => {
   }
 
   try {
+    let isSuperAdmin = false;
+    const token = extractBearerToken(req);
+    if (token) {
+      const claims = verifySessionToken(token);
+      if (claims && claims.role === 'SUPER_ADMIN') {
+        const admin = await callGasAction<AuthenticatedAdmin | null>('getAdminById', {
+          adminId: claims.adminId,
+        }).catch(() => null);
+        isSuperAdmin = Boolean(admin && admin.isActive && admin.role === 'SUPER_ADMIN');
+      }
+    }
+
     const gasStatus = await callGasAction<Record<string, unknown>>('getStatus');
     const connected = Boolean(gasStatus.connected);
+    const sanitizedStatus = isSuperAdmin
+      ? gasStatus
+      : {
+          ...gasStatus,
+          spreadsheetId: null,
+          spreadsheetName: null,
+          spreadsheetUrl: null,
+          driveFolderId: null,
+          driveFolderUrl: null,
+        };
+
     res.json({
       ok: true,
       data: {
-        ...gasStatus,
+        ...sanitizedStatus,
         configured: true,
         connected,
         statusLabel: connected ? 'Connected' : 'Needs Initialization',

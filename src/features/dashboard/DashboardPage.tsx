@@ -702,7 +702,7 @@ export function DashboardPage({
                         {task.title}
                       </h3>
                       <p className="mt-1 text-xs text-[#737373] dark:text-[#A3A3A3]">
-                        Deadline: <span className="font-mono tabular-nums">{formatDateId(task.deadline)}</span>
+                        Deadline: <strong className="font-mono font-bold tabular-nums text-[#171717] dark:text-white">{formatDateId(task.deadline)}</strong>
                         <span className="mx-1.5" aria-hidden="true">·</span>
                         <span
                           className={
