@@ -1,0 +1,87 @@
+{
+  "spreadsheetTitle": "CLASS TASK TRACKER - X ICP TKJ",
+  "driveRootFolder": "CLASS TASK TRACKER - X ICP TKJ",
+  "driveSubfolders": [
+    "Lampiran Tugas",
+    "Laporan PDF"
+  ],
+  "initializerFunction": "initializeDatabase",
+  "scriptProperties": [
+    "API_SECRET",
+    "SPREADSHEET_ID",
+    "DRIVE_FOLDER_ID",
+    "ATTACHMENTS_FOLDER_ID",
+    "REPORTS_FOLDER_ID"
+  ],
+  "sheets": {
+    "Tasks": {
+      "columns": 15,
+      "headers": [
+        "taskId",
+        "title",
+        "subjectId",
+        "teacherId",
+        "description",
+        "sourceUrl",
+        "attachmentUrl",
+        "attachmentPath",
+        "attachmentName",
+        "createdAt",
+        "deadline",
+        "status",
+        "createdBy",
+        "createdByName",
+        "updatedAt"
+      ]
+    },
+    "TaskStatus": {
+      "columns": 6,
+      "headers": [
+        "taskId",
+        "studentId",
+        "completionStatus",
+        "completedAt",
+        "markedBy",
+        "notes"
+      ]
+    },
+    "ActivityLogs": {
+      "columns": 8,
+      "headers": [
+        "logId",
+        "adminId",
+        "adminName",
+        "action",
+        "taskId",
+        "studentId",
+        "timestamp",
+        "description"
+      ]
+    },
+    "Admins": {
+      "columns": 11,
+      "headers": [
+        "adminId",
+        "username",
+        "email",
+        "fullName",
+        "role",
+        "passwordHash",
+        "avatarUrl",
+        "isActive",
+        "createdAt",
+        "lastLoginAt",
+        "createdBy"
+      ]
+    },
+    "Settings": {
+      "columns": 4,
+      "headers": [
+        "key",
+        "value",
+        "description",
+        "updatedAt"
+      ]
+    }
+  }
+}

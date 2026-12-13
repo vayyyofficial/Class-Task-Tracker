@@ -1,0 +1,82 @@
+{
+  "databaseType": "google-spreadsheet",
+  "spreadsheetName": "CLASS TASK TRACKER - X ICP TKJ",
+  "version": "1.0.0",
+  "masterDataSource": "src/config/masterData.ts",
+  "sheets": [
+    {
+      "name": "Tasks",
+      "primaryKey": ["taskId"],
+      "headers": [
+        "taskId",
+        "title",
+        "subjectId",
+        "teacherId",
+        "description",
+        "sourceUrl",
+        "attachmentUrl",
+        "attachmentPath",
+        "attachmentName",
+        "createdAt",
+        "deadline",
+        "status",
+        "createdBy",
+        "createdByName",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "TaskStatus",
+      "primaryKey": ["taskId", "studentId"],
+      "headers": [
+        "taskId",
+        "studentId",
+        "completionStatus",
+        "completedAt",
+        "markedBy",
+        "notes"
+      ]
+    },
+    {
+      "name": "ActivityLogs",
+      "primaryKey": ["logId"],
+      "headers": [
+        "logId",
+        "adminId",
+        "adminName",
+        "action",
+        "taskId",
+        "studentId",
+        "timestamp",
+        "description"
+      ]
+    },
+    {
+      "name": "Admins",
+      "primaryKey": ["adminId"],
+      "headers": [
+        "adminId",
+        "username",
+        "email",
+        "fullName",
+        "role",
+        "passwordHash",
+        "avatarUrl",
+        "isActive",
+        "createdAt",
+        "lastLoginAt",
+        "createdBy"
+      ]
+    },
+    {
+      "name": "Settings",
+      "primaryKey": ["key"],
+      "headers": [
+        "key",
+        "value",
+        "description",
+        "updatedAt"
+      ]
+    }
+  ]
+}

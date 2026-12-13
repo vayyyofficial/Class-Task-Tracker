@@ -1,0 +1,6 @@
+{
+  "name": "Class Task Tracker",
+  "description": "Sistem monitoring tugas dan ketuntasan siswa X ICP TKJ SMK Telkom Malang terintegrasi dengan Google Spreadsheet dan Google Drive melalui Google Apps Script.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
