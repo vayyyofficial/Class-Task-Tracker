@@ -210,7 +210,7 @@ export function DashboardPage({
               Monitoring Tugas & Ketuntasan Siswa
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-[#737373] dark:text-[#A3A3A3]">
-              Pantau progres pengerjaan tugas {activeStudentsCount} siswa di {MASTER_DATA.subjects.length} mata pelajaran, tenggat pengumpulan terdekat, dan rekap ketuntasan kelas berbasis Google Spreadsheet.
+              Pantau progres pengerjaan tugas {activeStudentsCount} siswa di {MASTER_DATA.subjects.length} mata pelajaran, tenggat pengumpulan terdekat, dan rekap ketuntasan kelas secara terstruktur.
             </p>
           </div>
 
@@ -246,13 +246,13 @@ export function DashboardPage({
             <div>
               <p className="text-sm font-semibold text-[#171717] dark:text-white">
                 {configured
-                  ? 'Google Spreadsheet belum diinisialisasi'
-                  : 'Google Spreadsheet belum dikonfigurasi.'}
+                  ? 'Koneksi data belum diaktifkan'
+                  : 'Data kelas belum tersedia'}
               </p>
               <p className="mt-0.5 text-xs text-[#737373] dark:text-[#A3A3A3]">
                 {configured
-                  ? 'Endpoint Google Apps Script sudah terdeteksi. Jalankan Initialize Database pada halaman Google Workspace Setup.'
-                  : 'Aplikasi sedang berjalan dalam mode persiapan struktur. Hubungkan URL Web App Google Apps Script dan API Secret untuk memuat data tugas nyata.'}
+                  ? 'Selesaikan inisialisasi database pada halaman Google Workspace Setup untuk mulai memuat data tugas.'
+                  : 'Data belum dapat dimuat saat ini. Silakan hubungi pengelola kelas atau selesaikan konfigurasi awal.'}
               </p>
             </div>
           </div>

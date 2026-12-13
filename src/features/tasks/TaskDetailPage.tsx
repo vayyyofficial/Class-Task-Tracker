@@ -363,7 +363,7 @@ export function TaskDetailPage({
               </h2>
               <p className="mt-0.5 text-xs text-[#737373] dark:text-[#A3A3A3]">
                 {isAdmin
-                  ? 'Centang kotak aksi untuk menyimpan status siswa langsung ke Google Spreadsheet (sheet TaskStatus).'
+                  ? 'Centang kotak aksi untuk memperbarui status ketuntasan siswa secara langsung.'
                   : 'Mode tampilan publik (hanya baca). Login sebagai Sekretaris atau Admin untuk memperbarui status.'}
               </p>
             </div>

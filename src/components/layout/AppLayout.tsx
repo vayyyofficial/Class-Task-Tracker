@@ -335,7 +335,7 @@ export function AppLayout({
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F7F7F8] text-[#171717] dark:bg-[#111111] dark:text-white">
+    <div className="flex min-h-screen overflow-x-clip bg-[#F7F7F8] text-[#171717] dark:bg-[#111111] dark:text-white">
       {/* Desktop Collapsible Sidebar */}
       <aside
         className={`hidden shrink-0 border-r border-[#E5E5E5] bg-white transition-all duration-200 lg:block dark:border-[#333333] dark:bg-[#1B1B1B] ${
@@ -370,9 +370,9 @@ export function AppLayout({
       </AnimatePresence>
 
       {/* Main Content Shell */}
-      <div className="flex min-w-0 flex-1 flex-col pb-16 lg:pb-0">
+      <div className="flex min-w-0 flex-1 flex-col pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
         {/* Top Header */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-[#E5E5E5] bg-white/95 px-4 py-3 backdrop-blur-xs sm:px-6 dark:border-[#333333] dark:bg-[#1B1B1B]/95">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[#E5E5E5] bg-white/95 px-3.5 py-2.5 backdrop-blur-md sm:gap-4 sm:px-6 sm:py-3 dark:border-[#333333] dark:bg-[#1B1B1B]/95">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -460,55 +460,61 @@ export function AppLayout({
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Navigasi Mobile"
-        className="fixed right-0 bottom-0 left-0 z-30 flex h-16 items-center justify-around border-t border-[#E5E5E5] bg-white/95 px-2 backdrop-blur-xs lg:hidden dark:border-[#333333] dark:bg-[#1B1B1B]/95"
+        className="fixed right-0 bottom-0 left-0 z-40 border-t border-[#E5E5E5] bg-white/95 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom,0px))] shadow-[0_-4px_20px_-6px_rgba(0,0,0,0.08)] backdrop-blur-md lg:hidden dark:border-[#2E2E2E] dark:bg-[#171717]/95 dark:shadow-[0_-4px_20px_-6px_rgba(0,0,0,0.45)]"
       >
-        <button
-          type="button"
-          onClick={() => onNavigate('dashboard')}
-          className={`flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-medium ${
-            view === 'dashboard'
-              ? 'text-[#D71920] dark:text-[#EF4444]'
-              : 'text-[#737373] dark:text-[#A3A3A3]'
-          }`}
-        >
-          <LayoutDashboard className="h-4 w-4" />
-          <span>Dashboard</span>
-        </button>
+        <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
+          <button
+            type="button"
+            onClick={() => onNavigate('dashboard')}
+            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] transition-all duration-150 active:scale-95 ${
+              view === 'dashboard'
+                ? 'bg-[#D71920]/10 font-semibold text-[#D71920] dark:bg-[#EF4444]/15 dark:text-[#EF4444]'
+                : 'font-medium text-[#737373] hover:bg-[#F7F7F8] hover:text-[#171717] dark:text-[#A3A3A3] dark:hover:bg-[#222222] dark:hover:text-white'
+            }`}
+          >
+            <LayoutDashboard className="h-4 w-4 shrink-0" />
+            <span className="max-w-full truncate leading-tight">Dashboard</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => onNavigate(isAdmin ? 'admin-tasks' : 'tasks')}
-          className={`flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-medium ${
-            view === 'tasks' || view === 'admin-tasks' || view === 'task-detail'
-              ? 'text-[#D71920] dark:text-[#EF4444]'
-              : 'text-[#737373] dark:text-[#A3A3A3]'
-          }`}
-        >
-          <BookOpen className="h-4 w-4" />
-          <span>Tugas</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => onNavigate(isAdmin ? 'admin-tasks' : 'tasks')}
+            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] transition-all duration-150 active:scale-95 ${
+              view === 'tasks' || view === 'admin-tasks' || view === 'task-detail'
+                ? 'bg-[#D71920]/10 font-semibold text-[#D71920] dark:bg-[#EF4444]/15 dark:text-[#EF4444]'
+                : 'font-medium text-[#737373] hover:bg-[#F7F7F8] hover:text-[#171717] dark:text-[#A3A3A3] dark:hover:bg-[#222222] dark:hover:text-white'
+            }`}
+          >
+            <BookOpen className="h-4 w-4 shrink-0" />
+            <span className="max-w-full truncate leading-tight">Tugas</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => onNavigate('student-recap')}
-          className={`flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-medium ${
-            view === 'student-recap'
-              ? 'text-[#D71920] dark:text-[#EF4444]'
-              : 'text-[#737373] dark:text-[#A3A3A3]'
-          }`}
-        >
-          <Users className="h-4 w-4" />
-          <span>Rekap</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('student-recap')}
+            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] transition-all duration-150 active:scale-95 ${
+              view === 'student-recap'
+                ? 'bg-[#D71920]/10 font-semibold text-[#D71920] dark:bg-[#EF4444]/15 dark:text-[#EF4444]'
+                : 'font-medium text-[#737373] hover:bg-[#F7F7F8] hover:text-[#171717] dark:text-[#A3A3A3] dark:hover:bg-[#222222] dark:hover:text-white'
+            }`}
+          >
+            <Users className="h-4 w-4 shrink-0" />
+            <span className="max-w-full truncate leading-tight">Rekap</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => onSetMobileDrawerOpen(true)}
-          className="flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-medium text-[#737373] dark:text-[#A3A3A3]"
-        >
-          <Menu className="h-4 w-4" />
-          <span>Menu</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => onSetMobileDrawerOpen(true)}
+            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] transition-all duration-150 active:scale-95 ${
+              mobileDrawerOpen
+                ? 'bg-[#D71920]/10 font-semibold text-[#D71920] dark:bg-[#EF4444]/15 dark:text-[#EF4444]'
+                : 'font-medium text-[#737373] hover:bg-[#F7F7F8] hover:text-[#171717] dark:text-[#A3A3A3] dark:hover:bg-[#222222] dark:hover:text-white'
+            }`}
+          >
+            <Menu className="h-4 w-4 shrink-0" />
+            <span className="max-w-full truncate leading-tight">Menu</span>
+          </button>
+        </div>
       </nav>
     </div>
   );

@@ -193,7 +193,7 @@ export function ReportsPage({
             Laporan PDF & Pengumuman WhatsApp
           </h1>
           <p className="mt-1 text-sm text-[#737373] dark:text-[#A3A3A3]">
-            Hasilkan laporan PDF ukuran A4 ({activeStudents.length} siswa {MASTER_DATA.className}) dan arsipkan otomatis ke folder Google Drive.
+            Hasilkan laporan PDF ukuran A4 ({activeStudents.length} siswa {MASTER_DATA.className}) dan kelola arsip laporan kelas.
           </p>
         </div>
 
@@ -212,7 +212,7 @@ export function ReportsPage({
       {!loadingHistory && pdfHistory.length > 0 && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-5 dark:border-emerald-900/60 dark:bg-emerald-950/25">
           <h2 className="font-display text-sm font-semibold text-[#171717] dark:text-white">
-            Arsip Laporan PDF & Backup (Google Drive · Folder Laporan PDF)
+            Arsip Laporan PDF & Backup
           </h2>
           <div className="mt-3 space-y-2.5">
             {pdfHistory.map((item) => (
