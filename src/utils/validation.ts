@@ -1,4 +1,3 @@
-import { MASTER_DATA, getInstructorsForSubject } from '../config/masterData';
 import type { AdminRole, TaskLifecycleStatus } from '../types';
 
 const ALLOWED_ATTACHMENT_MIMES = new Set([
@@ -41,12 +40,8 @@ export function validateTaskInput(input: {
   if (title.length < 3) {
     throw new Error('Nama tugas wajib diisi minimal 3 karakter.');
   }
-  if (!MASTER_DATA.subjects.some((s) => s.id === input.subjectId)) {
-    throw new Error('Mata pelajaran tidak valid pada master data.');
-  }
-  const instructors = getInstructorsForSubject(input.subjectId, MASTER_DATA);
-  if (!instructors.some((t) => t.id === input.teacherId)) {
-    throw new Error('Guru/pengajar tidak sesuai dengan mata pelajaran yang dipilih.');
+  if (!input.subjectId.trim() || !input.teacherId.trim()) {
+    throw new Error('Mata pelajaran dan guru wajib dipilih.');
   }
   if (!input.deadline) {
     throw new Error('Batas pengumpulan (deadline) wajib diisi.');

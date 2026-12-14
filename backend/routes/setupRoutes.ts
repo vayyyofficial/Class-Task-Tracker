@@ -3,8 +3,23 @@ import { getConfigurationDiagnostics } from '../config/env';
 import { extractBearerToken, type AuthenticatedAdmin } from '../middleware/authMiddleware';
 import { verifySessionToken } from '../services/authService';
 import { callGasAction, isGasBackendConfigured } from '../services/gasClient';
+import { MASTER_DATA } from '../../src/config/masterData';
 
 export const setupRouter = Router();
+
+function initialMasterDataSeed() {
+  return {
+    teachers: [...MASTER_DATA.teachers, ...MASTER_DATA.teachingRoles].map((teacher) => ({
+      teacherId: teacher.id, name: teacher.name, isPersonal: teacher.isPersonal,
+    })),
+    subjects: MASTER_DATA.subjects.map((subject) => ({
+      subjectId: subject.id, code: subject.code, name: subject.name,
+    })),
+    teacherSubjects: MASTER_DATA.subjects.flatMap((subject) =>
+      subject.instructorIds.map((teacherId) => ({ subjectId: subject.id, teacherId }))
+    ),
+  };
+}
 
 function buildUnconfiguredStatus() {
   const diag = getConfigurationDiagnostics();
@@ -31,6 +46,11 @@ function buildUnconfiguredStatus() {
       ActivityLogs: false,
       Admins: false,
       Settings: false,
+      Teachers: false,
+      Subjects: false,
+      TeacherSubjects: false,
+      Timetable: false,
+      AcademicPeriods: false,
     },
     allSheetsReady: false,
     stats: {
@@ -39,6 +59,11 @@ function buildUnconfiguredStatus() {
       activityLogsCount: 0,
       adminsCount: 0,
       settingsCount: 0,
+      teachersCount: 0,
+      subjectsCount: 0,
+      teacherSubjectsCount: 0,
+      timetableCount: 0,
+      academicPeriodsCount: 0,
     },
     checkedAt: new Date().toISOString(),
   };
@@ -151,10 +176,7 @@ setupRouter.get('/setup/status', async (req, res) => {
         configured: true,
         connected: false,
         statusLabel: 'Connection Error',
-        message:
-          err instanceof Error
-            ? err.message
-            : 'Gagal menghubungi Google Apps Script Web App.',
+        message: 'Data sistem belum dapat dimuat. Silakan coba kembali.',
       },
     });
   }
@@ -222,7 +244,9 @@ setupRouter.post('/setup/initialize', async (req, res) => {
 
     const initResult = await callGasAction<Record<string, unknown>>(
       'initializeDatabase',
-      {},
+      {
+        masterData: initialMasterDataSeed(),
+      },
       authCheck.actor
     );
     const freshStatus = await callGasAction<Record<string, unknown>>(
@@ -256,5 +280,26 @@ setupRouter.post('/setup/initialize', async (req, res) => {
       ok: false,
       error: err instanceof Error ? err.message : 'Gagal menjalankan inisialisasi Google Spreadsheet.',
     });
+  }
+});
+
+setupRouter.post('/setup/migrate', async (req, res) => {
+  if (!isGasBackendConfigured()) {
+    res.status(503).json({ ok: false, error: 'Google Spreadsheet belum dikonfigurasi.' });
+    return;
+  }
+  try {
+    const authCheck = await authorizeSetupAction(req);
+    if (!authCheck.allowed) {
+      res.status(403).json({ ok: false, error: authCheck.reason });
+      return;
+    }
+    const migration = await callGasAction<Record<string, unknown>>(
+      'migrateExistingDatabase', { masterData: initialMasterDataSeed() }, authCheck.actor
+    );
+    const status = await callGasAction<Record<string, unknown>>('getStatus', {}, authCheck.actor);
+    res.json({ ok: true, data: { migration, status } });
+  } catch (err) {
+    res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'Migrasi schema Spreadsheet gagal.' });
   }
 });

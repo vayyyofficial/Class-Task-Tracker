@@ -3,11 +3,11 @@ import { ExternalLink, FileText, Trash2, Upload, X } from 'lucide-react';
 import {
   MASTER_DATA,
   getActiveStudents,
-  getInstructorsForSubject,
 } from '../../config/masterData';
 import { databaseRepository } from '../../services/database';
 import type { AdminUserPublic, TaskLifecycleStatus, TaskRecord } from '../../types';
-import { isImageUrl, safeHttpUrl } from '../../utils/format';
+import type { SubjectRecord, TeacherRecord } from '../../types';
+import { isImageUrl, jakartaDateTimeInputToIso, jakartaDateTimeInputValue, safeHttpUrl } from '../../utils/format';
 
 interface TaskFormModalProps {
   open: boolean;
@@ -16,14 +16,6 @@ interface TaskFormModalProps {
   onClose: () => void;
   onSaved: (message: string) => Promise<void>;
   onError: (message: string) => void;
-}
-
-function toDatetimeLocalValue(isoOrEmpty: string): string {
-  if (!isoOrEmpty) return '';
-  const d = new Date(isoOrEmpty);
-  if (Number.isNaN(d.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 export function TaskFormModal({
@@ -47,11 +39,23 @@ export function TaskFormModal({
   const [status, setStatus] = useState<TaskLifecycleStatus>('Active');
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [subjects, setSubjects] = useState<SubjectRecord[]>([]);
+  const [teachers, setTeachers] = useState<TeacherRecord[]>([]);
 
   const availableInstructors = useMemo(
-    () => getInstructorsForSubject(subjectId, MASTER_DATA),
-    [subjectId]
+    () => {
+      const subject = subjects.find((item) => item.subjectId === subjectId);
+      return teachers.filter((teacher) => teacher.isActive && (!subject || subject.teacherIds.includes(teacher.teacherId)));
+    },
+    [subjectId, subjects, teachers]
   );
+
+  useEffect(() => {
+    if (!open) return;
+    Promise.all([databaseRepository.getSubjects(), databaseRepository.getTeachers()])
+      .then(([nextSubjects, nextTeachers]) => { setSubjects(nextSubjects); setTeachers(nextTeachers); })
+      .catch((err) => onError(err instanceof Error ? err.message : 'Master data tidak dapat dimuat.'));
+  }, [open, onError]);
 
   useEffect(() => {
     if (!open) return;
@@ -64,33 +68,31 @@ export function TaskFormModal({
       setAttachmentUrl(editingTask.attachmentUrl);
       setAttachmentPath(editingTask.attachmentPath || '');
       setAttachmentName(editingTask.attachmentName || '');
-      setCreatedAt(toDatetimeLocalValue(editingTask.createdAt));
-      setDeadline(toDatetimeLocalValue(editingTask.deadline));
+      setCreatedAt(jakartaDateTimeInputValue(editingTask.createdAt));
+      setDeadline(jakartaDateTimeInputValue(editingTask.deadline));
       setStatus(editingTask.status);
     } else {
-      const initialSubId = MASTER_DATA.subjects[0]?.id || '';
-      const initialTeachers = getInstructorsForSubject(initialSubId, MASTER_DATA);
+      const initialSubId = subjects[0]?.subjectId || '';
       setTitle('');
       setSubjectId(initialSubId);
-      setTeacherId(initialTeachers[0]?.id || '');
+      setTeacherId('');
       setDescription('');
       setSourceUrl('');
       setAttachmentUrl('');
       setAttachmentPath('');
       setAttachmentName('');
-      setCreatedAt(toDatetimeLocalValue(new Date().toISOString()));
-      const nextWeek = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
-      nextWeek.setHours(23, 59, 0, 0);
-      setDeadline(toDatetimeLocalValue(nextWeek.toISOString()));
+      setCreatedAt(jakartaDateTimeInputValue(new Date().toISOString()));
+      const threeDaysAhead = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+      setDeadline(`${jakartaDateTimeInputValue(threeDaysAhead.toISOString()).slice(0, 10)}T23:59`);
       setStatus('Active');
     }
-  }, [open, editingTask]);
+  }, [open, editingTask, subjects]);
 
   const handleSubjectChange = (nextSubjectId: string) => {
     setSubjectId(nextSubjectId);
-    const mapped = getInstructorsForSubject(nextSubjectId, MASTER_DATA);
-    if (!mapped.some((inst) => inst.id === teacherId)) {
-      setTeacherId(mapped[0]?.id || '');
+    const mapped = teachers.filter((teacher) => teacher.isActive && subjects.find((s) => s.subjectId === nextSubjectId)?.teacherIds.includes(teacher.teacherId));
+    if (!mapped.some((inst) => inst.teacherId === teacherId)) {
+      setTeacherId(mapped[0]?.teacherId || '');
     }
   };
 
@@ -98,7 +100,7 @@ export function TaskFormModal({
 
   const activeStudentsCount = getActiveStudents(MASTER_DATA).length;
   const missingMasterData =
-    MASTER_DATA.subjects.length === 0 || availableInstructors.length === 0;
+    subjects.length === 0 || availableInstructors.length === 0;
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -161,8 +163,8 @@ export function TaskFormModal({
         attachmentUrl: attachmentUrl.trim(),
         attachmentPath: attachmentPath.trim(),
         attachmentName: attachmentName.trim(),
-        createdAt: createdAt ? new Date(createdAt).toISOString() : new Date().toISOString(),
-        deadline: deadline ? new Date(deadline).toISOString() : '',
+        createdAt: createdAt ? jakartaDateTimeInputToIso(createdAt) : new Date().toISOString(),
+        deadline: deadline ? jakartaDateTimeInputToIso(deadline) : '',
         status,
       };
 
@@ -240,8 +242,8 @@ export function TaskFormModal({
                 onChange={(e) => handleSubjectChange(e.target.value)}
                 className="w-full rounded-lg border border-[#E5E5E5] bg-white px-3.5 py-2.5 text-sm text-[#171717] outline-none focus:border-[#D71920] focus:ring-2 focus:ring-[#D71920]/20 dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-white dark:focus:border-[#EF4444] dark:focus:ring-[#EF4444]/20"
               >
-                {MASTER_DATA.subjects.map((sub) => (
-                  <option key={sub.id} value={sub.id}>
+                {subjects.map((sub) => (
+                  <option key={sub.subjectId} value={sub.subjectId}>
                     {sub.name}
                   </option>
                 ))}
@@ -259,7 +261,7 @@ export function TaskFormModal({
                 className="w-full rounded-lg border border-[#E5E5E5] bg-white px-3.5 py-2.5 text-sm text-[#171717] outline-none focus:border-[#D71920] focus:ring-2 focus:ring-[#D71920]/20 dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-white dark:focus:border-[#EF4444] dark:focus:ring-[#EF4444]/20"
               >
                 {availableInstructors.map((inst) => (
-                  <option key={inst.id} value={inst.id}>
+                  <option key={inst.teacherId} value={inst.teacherId}>
                     {inst.name}
                   </option>
                 ))}

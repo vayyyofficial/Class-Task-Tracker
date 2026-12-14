@@ -1,4 +1,4 @@
-export type SheetName = 'Tasks' | 'TaskStatus' | 'ActivityLogs' | 'Admins' | 'Settings';
+export type SheetName = 'Tasks' | 'TaskStatus' | 'ActivityLogs' | 'Admins' | 'Settings' | 'Teachers' | 'Subjects' | 'TeacherSubjects' | 'Timetable' | 'AcademicPeriods';
 
 export interface SheetColumnDefinition {
   name: string;
@@ -36,6 +36,7 @@ export const SPREADSHEET_SHEETS_SCHEMA: Record<SheetName, SheetSchemaDefinition>
       { name: 'createdBy', type: 'string', required: true, description: 'ID admin pembuat tugas.' },
       { name: 'createdByName', type: 'string', required: true, description: 'Nama admin pembuat tugas.' },
       { name: 'updatedAt', type: 'datetime', required: true, description: 'Waktu pembaruan terakhir (ISO 8601).' },
+      { name: 'periodId', type: 'string', required: false, description: 'Referensi periode akademik; kosong untuk tugas lama.' },
     ],
   },
   TaskStatus: {
@@ -82,6 +83,7 @@ export const SPREADSHEET_SHEETS_SCHEMA: Record<SheetName, SheetSchemaDefinition>
       { name: 'createdAt', type: 'datetime', required: true, description: 'Waktu pendaftaran akun.' },
       { name: 'lastLoginAt', type: 'datetime', required: false, description: 'Waktu login terakhir.' },
       { name: 'createdBy', type: 'string', required: true, description: 'ID admin pendaftar atau BOOTSTRAP.' },
+      { name: 'mustChangePassword', type: 'boolean', required: false, description: 'Wajib mengganti password awal saat login pertama.' },
     ],
   },
   Settings: {
@@ -95,6 +97,41 @@ export const SPREADSHEET_SHEETS_SCHEMA: Record<SheetName, SheetSchemaDefinition>
       { name: 'updatedAt', type: 'datetime', required: true, description: 'Waktu pembaruan terakhir.' },
     ],
   },
+  Teachers: { sheetName: 'Teachers', primaryKey: 'teacherId', description: 'Guru dan peran pengajar.', columns: [
+    { name: 'teacherId', type: 'string', required: true, description: 'ID guru stabil.' },
+    { name: 'name', type: 'string', required: true, description: 'Nama guru atau pengajar.' },
+    { name: 'whatsapp', type: 'string', required: false, description: 'Nomor WhatsApp internasional.' },
+    { name: 'isPersonal', type: 'boolean', required: true, description: 'Penanda guru personal atau peran pengajar.' },
+    { name: 'isActive', type: 'boolean', required: true, description: 'Status aktif.' },
+  ] },
+  Subjects: { sheetName: 'Subjects', primaryKey: 'subjectId', description: 'Mata pelajaran.', columns: [
+    { name: 'subjectId', type: 'string', required: true, description: 'ID mapel stabil.' },
+    { name: 'code', type: 'string', required: true, description: 'Kode mapel.' },
+    { name: 'name', type: 'string', required: true, description: 'Nama mapel.' },
+    { name: 'isActive', type: 'boolean', required: true, description: 'Status aktif.' },
+  ] },
+  TeacherSubjects: { sheetName: 'TeacherSubjects', primaryKey: ['subjectId', 'teacherId'], description: 'Relasi many-to-many guru dan mapel.', columns: [
+    { name: 'subjectId', type: 'string', required: true, description: 'Referensi mapel.' },
+    { name: 'teacherId', type: 'string', required: true, description: 'Referensi guru.' },
+  ] },
+  Timetable: { sheetName: 'Timetable', primaryKey: 'timetableId', description: 'Metadata jadwal tersimpan di Drive.', columns: [
+    { name: 'timetableId', type: 'string', required: true, description: 'ID versi jadwal.' },
+    { name: 'fileId', type: 'string', required: true, description: 'ID privat file Drive.' },
+    { name: 'fileName', type: 'string', required: true, description: 'Nama file jadwal.' },
+    { name: 'mimeType', type: 'string', required: true, description: 'MIME gambar.' },
+    { name: 'uploadedBy', type: 'string', required: true, description: 'Admin pengunggah.' },
+    { name: 'uploadedAt', type: 'datetime', required: true, description: 'Waktu upload.' },
+    { name: 'isActive', type: 'boolean', required: true, description: 'Versi jadwal aktif.' },
+  ] },
+  AcademicPeriods: { sheetName: 'AcademicPeriods', primaryKey: 'periodId', description: 'Periode akademik dan arsip tugas.', columns: [
+    { name: 'periodId', type: 'string', required: true, description: 'ID unik periode.' },
+    { name: 'academicYear', type: 'string', required: true, description: 'Tahun ajaran.' },
+    { name: 'semester', type: 'enum', required: true, enumValues: ['Gasal', 'Genap'], description: 'Semester.' },
+    { name: 'startDate', type: 'string', required: false, description: 'Tanggal mulai.' },
+    { name: 'endDate', type: 'string', required: false, description: 'Tanggal akhir.' },
+    { name: 'name', type: 'string', required: true, description: 'Nama periode.' },
+    { name: 'status', type: 'enum', required: true, enumValues: ['Active', 'Archived'], description: 'Periode aktif atau arsip.' },
+  ] },
 };
 
 export const REQUIRED_SHEET_NAMES: readonly SheetName[] = [
@@ -103,4 +140,9 @@ export const REQUIRED_SHEET_NAMES: readonly SheetName[] = [
   'ActivityLogs',
   'Admins',
   'Settings',
+  'Teachers',
+  'Subjects',
+  'TeacherSubjects',
+  'Timetable',
+  'AcademicPeriods',
 ];

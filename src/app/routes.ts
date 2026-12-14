@@ -10,7 +10,11 @@ export const PAGE_TITLE_MAP: Record<ActiveView, string> = {
   reports: 'Laporan',
   'activity-logs': 'Activity Log',
   'admin-accounts': 'Pengaturan Akun',
-  'workspace-setup': 'Google Workspace Setup',
+  'workspace-setup': 'Pengaturan Sistem',
+  teachers: 'List Guru',
+  subjects: 'Mata Pelajaran',
+  timetable: 'Jadwal Pelajaran',
+  'academic-periods': 'Pengaturan Akademik',
 };
 
 export function parseRouteFromLocation(): { view: ActiveView; taskId: string | null } {
@@ -19,6 +23,10 @@ export function parseRouteFromLocation(): { view: ActiveView; taskId: string | n
 
   if (rawPath === '/' || rawPath === '/dashboard') return { view: 'dashboard', taskId: null };
   if (rawPath === '/tasks') return { view: 'tasks', taskId: null };
+  if (rawPath === '/teachers') return { view: 'teachers', taskId: null };
+  if (rawPath === '/subjects') return { view: 'subjects', taskId: null };
+  if (rawPath === '/timetable') return { view: 'timetable', taskId: null };
+  if (rawPath === '/academic-periods') return { view: 'academic-periods', taskId: null };
   if (rawPath.startsWith('/tasks/')) {
     const id = decodeURIComponent(rawPath.slice('/tasks/'.length)).trim();
     return id ? { view: 'task-detail', taskId: id } : { view: 'tasks', taskId: null };
@@ -61,5 +69,9 @@ export function buildPathForView(view: ActiveView, taskId: string | null = null)
       return '/admin/accounts';
     case 'workspace-setup':
       return '/workspace-setup';
+    case 'teachers': return '/teachers';
+    case 'subjects': return '/subjects';
+    case 'timetable': return '/timetable';
+    case 'academic-periods': return '/academic-periods';
   }
 }

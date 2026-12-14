@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 import { databaseRepository } from '../../services/database';
 import type {
-  AdminRole,
   AdminUserPublic,
   GoogleWorkspaceConnectionStatus,
   PdfExportResult,
@@ -43,9 +42,9 @@ export function AdminAccountsPage({
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [fullName, setFullName] = useState('');
-  const [role, setRole] = useState<AdminRole>('SECRETARY');
   const [password, setPassword] = useState('');
   const [creating, setCreating] = useState(false);
+  const [migratingIdentity, setMigratingIdentity] = useState(false);
 
   const [ownFullName, setOwnFullName] = useState(currentAdmin.fullName);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -84,7 +83,7 @@ export function AdminAccountsPage({
         email,
         username,
         fullName,
-        role,
+        role: 'SECRETARY',
         password,
       });
       setUsers((prev) => [...prev, res.user]);
@@ -92,7 +91,6 @@ export function AdminAccountsPage({
       setUsername('');
       setFullName('');
       setPassword('');
-      setRole('SECRETARY');
       onSuccess(res.note);
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Gagal menambahkan akun pengelola.');
@@ -130,16 +128,40 @@ export function AdminAccountsPage({
     }
   };
 
-  const handleToggleRole = async (user: AdminUserPublic) => {
-    const nextRole: AdminRole = user.role === 'SUPER_ADMIN' ? 'SECRETARY' : 'SUPER_ADMIN';
+  const handleDeleteSecretary = async (user: AdminUserPublic) => {
+    if (user.role !== 'SECRETARY' || user.adminId === currentAdmin.adminId) return;
+    if (!window.confirm(`Hapus permanen akun @${user.username}? Log aktivitas dan data tugas tetap dipertahankan.`)) return;
     try {
-      const updated = await databaseRepository.updateAdminProfile(user.adminId, {
-        role: nextRole,
-      });
-      setUsers((prev) => prev.map((u) => (u.adminId === user.adminId ? updated : u)));
-      onSuccess(`Role @${user.username} diubah menjadi ${updated.role}.`);
+      await databaseRepository.deleteSecretaryAccount(user.adminId);
+      setUsers((previous) => previous.filter((item) => item.adminId !== user.adminId));
+      onSuccess(`Akun @${user.username} dihapus. Riwayat aktivitas tetap tersimpan.`);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Gagal mengubah role akun.');
+      onError(err instanceof Error ? err.message : 'Gagal menghapus akun Sekretaris.');
+    }
+  };
+
+  const handleMigratePrimarySuperAdmin = async () => {
+    const confirmed = window.confirm(
+      'Perbarui identitas akun Super Admin yang sedang digunakan menjadi @kajenter.35 / Kajenter tanpa mengubah ID akun atau password?'
+    );
+    if (!confirmed) return;
+    setMigratingIdentity(true);
+    try {
+      const result = await databaseRepository.migratePrimarySuperAdmin();
+      onCurrentAdminUpdated(result.admin);
+      setOwnFullName(result.admin.fullName);
+      setUsers((previous) => previous.map((user) => user.adminId === result.admin.adminId ? result.admin : user));
+      onSuccess(
+        result.migrated
+          ? result.activityLogRecorded === false
+            ? 'Identitas diperbarui. Pencatatan activity log perlu diperiksa.'
+            : 'Identitas Super Admin berhasil diperbarui. ID akun dan password tetap sama.'
+          : 'Identitas akun sudah sesuai; tidak ada perubahan yang diperlukan.'
+      );
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Migrasi identitas Super Admin gagal.');
+    } finally {
+      setMigratingIdentity(false);
     }
   };
 
@@ -284,6 +306,22 @@ export function AdminAccountsPage({
       {/* Khusus Super Admin */}
       {isSuperAdmin && (
         <>
+          {(currentAdmin.username !== 'kajenter.35' || currentAdmin.fullName !== 'Kajenter' || Boolean(currentAdmin.email)) && (
+            <section className="rounded-xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-900/60 dark:bg-amber-950/30">
+              <h2 className="font-display text-sm font-semibold text-[#171717] dark:text-white">Migrasi Identitas Super Admin</h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#525252] dark:text-[#D4D4D4]">
+                Memperbarui akun ini menjadi @kajenter.35 / Kajenter dan mengosongkan email. ID akun, password hash, status, serta riwayat tetap dipertahankan. Migrasi berhenti tanpa mengubah data jika ditemukan lebih dari satu Super Admin atau username sudah dipakai.
+              </p>
+              <button
+                type="button"
+                onClick={handleMigratePrimarySuperAdmin}
+                disabled={migratingIdentity}
+                className="mt-3 rounded-lg bg-[#D71920] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#B5121B] disabled:opacity-50 dark:bg-[#EF4444] dark:hover:bg-[#B91C1C]"
+              >
+                {migratingIdentity ? 'Memigrasikan...' : 'Perbarui Identitas dengan Aman'}
+              </button>
+            </section>
+          )}
           <div className="rounded-xl border border-[#E5E5E5] bg-white p-6 dark:border-[#333333] dark:bg-[#222222]">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -358,11 +396,10 @@ export function AdminAccountsPage({
               <form onSubmit={handleCreateUser} className="mt-4 space-y-3.5">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-[#171717] dark:text-white">
-                    Email *
+                    Email (opsional)
                   </label>
                   <input
                     type="email"
-                    required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="sekretaris@smktelkom-mlg.sch.id"
@@ -404,14 +441,9 @@ export function AdminAccountsPage({
                   <label className="mb-1 block text-xs font-medium text-[#171717] dark:text-white">
                     Role / Hak Akses
                   </label>
-                  <select
-                    value={role}
-                    onChange={(e) => setRole(e.target.value as AdminRole)}
-                    className="w-full rounded-lg border border-[#E5E5E5] bg-white px-3 py-2 text-sm text-[#171717] outline-none focus:border-[#D71920] dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-white dark:focus:border-[#EF4444]"
-                  >
-                    <option value="SECRETARY">Sekretaris (Manajemen Tugas & Checklist)</option>
-                    <option value="SUPER_ADMIN">Super Admin (Akses Penuh)</option>
-                  </select>
+                  <div className="w-full rounded-lg border border-[#E5E5E5] bg-[#F7F7F8] px-3 py-2 text-sm text-[#171717] dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-white">
+                    Sekretaris (Manajemen Tugas & Checklist)
+                  </div>
                 </div>
 
                 <div>
@@ -513,18 +545,12 @@ export function AdminAccountsPage({
                                 <div className="inline-flex flex-wrap items-center justify-end gap-2">
                                   <button
                                     type="button"
-                                    onClick={() => handleToggleRole(user)}
-                                    className="rounded-lg border border-[#E5E5E5] bg-white px-2.5 py-1.5 text-xs font-medium text-[#171717] hover:bg-[#F7F7F8] dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-white dark:hover:bg-[#333333]"
-                                  >
-                                    {user.role === 'SUPER_ADMIN' ? 'Jadikan Sekretaris' : 'Jadikan Super Admin'}
-                                  </button>
-                                  <button
-                                    type="button"
                                     onClick={() => handleToggleActive(user)}
                                     className="rounded-lg border border-[#E5E5E5] bg-white px-2.5 py-1.5 text-xs font-medium text-[#171717] hover:bg-[#F7F7F8] dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-white dark:hover:bg-[#333333]"
                                   >
                                     {user.isActive ? 'Nonaktifkan' : 'Aktifkan'}
                                   </button>
+                                  {user.role === 'SECRETARY' && <button type="button" onClick={() => handleDeleteSecretary(user)} className="rounded-lg border border-red-300 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/40">Hapus</button>}
                                 </div>
                               )}
                             </td>

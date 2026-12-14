@@ -1,9 +1,28 @@
 # Panduan Koneksi Google Spreadsheet & Google Drive
 ## Class Task Tracker — X ICP TKJ SMK Telkom Malang
 
-Ikuti langkah-langkah berurutan di bawah ini untuk menghubungkan website dengan akun Google Anda. Anda **tidak perlu** membuat Google Spreadsheet secara manual karena sistem sudah menyiapkan fungsi inisialisasi otomatis.
+Untuk instalasi baru, ikuti panduan dari awal. **Jika Kajenter Task sudah terhubung ke Spreadsheet dan Apps Script production, gunakan bagian “Pembaruan project yang sudah berjalan” di bawah. Jangan ikuti langkah instalasi baru dan jangan jalankan inisialisasi.**
 
 > **Penting (Keamanan):** Jangan pernah membagikan nilai `GAS_API_SECRET`, `SESSION_SECRET`, atau file `.env` ke publik/GitHub/chat.
+
+## Pembaruan Project yang Sudah Berjalan (Production)
+
+Pembaruan source dan deployment Web App tidak memerlukan pembuatan Spreadsheet atau folder baru. Script Properties disimpan terpisah dari source code dan harus tetap berada di project Apps Script yang sama.
+
+1. Ikuti panduan rinci dan terbaru di [`GOOGLE_APPS_SCRIPT_FINAL_SETUP.md`](GOOGLE_APPS_SCRIPT_FINAL_SETUP.md), termasuk backup dan update deployment yang sudah ada.
+2. Project ini menargetkan satu file production: jalankan `npm run build:gas`, lalu salin seluruh isi `google-apps-script/Code.gs` ke `Code.gs` pada project Apps Script production yang sama. Jangan menambahkan bundle di samping modul lama.
+3. Jangan membuat project Apps Script baru dan jangan mengganti `appsscript.json` atau Script Properties.
+5. Pastikan deployment Web App yang sedang digunakan menjalankan sebagai pemilik sistem dan memiliki akses yang sama seperti sebelumnya.
+6. Pilih **Deploy → Manage deployments**, edit deployment Web App yang URL-nya saat ini tersimpan sebagai `GAS_WEB_APP_URL`, pilih **New version**, lalu deploy. Jangan pilih **New deployment**.
+7. Jangan jalankan `initializeDatabase()`. Fungsi itu untuk setup awal. Source sekarang akan berhenti dengan error jika Spreadsheet ID atau Folder ID yang sudah terpasang tidak dapat dibuka, alih-alih membuat pengganti.
+8. Pastikan URL `/exec` deployment tetap sama. Jangan mengubah Script Properties `SPREADSHEET_ID`, `DRIVE_FOLDER_ID`, `ATTACHMENTS_FOLDER_ID`, `REPORTS_FOLDER_ID`, atau `API_SECRET`; jangan mengubah `GAS_WEB_APP_URL`, `GAS_API_SECRET`, atau `SESSION_SECRET` di backend.
+9. Buka URL Web App yang sama dengan `?action=health`. Respons `service: "Kajenter Task GAS API"` memastikan source versi baru sudah terpasang. Respons health tidak memerlukan secret dan tidak menampilkan ID resource.
+
+### Migrasi akun Super Admin
+
+Setelah Web App versi baru aktif dan backend terbaru dijalankan, masuk menggunakan username serta password Super Admin yang lama. Buka **Pengaturan Akun** dan pilih **Perbarui Identitas dengan Aman**. Migrasi hanya melanjutkan jika akun aktif yang sedang login adalah satu-satunya Super Admin dan `kajenter.35` belum digunakan akun lain. Jika pemeriksaan gagal, migrasi tidak menghapus atau mengubah akun. Migrasi mengganti username, nama, dan email saja; `adminId`, password hash, status, serta data lain dipertahankan.
+
+Setelah berhasil, keluar lalu masuk menggunakan `kajenter.35` dengan password lama. Jangan membuat akun bootstrap baru untuk mengganti akun yang sudah ada.
 
 ---
 

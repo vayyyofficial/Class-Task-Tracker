@@ -64,7 +64,8 @@ function readSheetObjects_(sheetName) {
 function appendSheetObject_(sheetName, record) {
   return withScriptLock_(function () {
     var sheet = getSheetOrThrow_(sheetName);
-    var headers = CTT_CONFIG.HEADERS[sheetName];
+    var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0]
+      .map(function (header) { return String(header || '').trim(); });
     var rowValues = headers.map(function (col) {
       var val = record[col];
       return val === undefined || val === null ? '' : val;
@@ -77,9 +78,10 @@ function appendSheetObject_(sheetName, record) {
 function updateSheetRowByKey_(sheetName, keyCol, keyValue, patchObj) {
   return withScriptLock_(function () {
     var sheet = getSheetOrThrow_(sheetName);
-    var headers = CTT_CONFIG.HEADERS[sheetName];
+    var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0]
+      .map(function (header) { return String(header || '').trim(); });
     var lastRow = sheet.getLastRow();
-    var lastCol = Math.max(sheet.getLastColumn(), headers.length);
+    var lastCol = headers.length;
     if (lastRow < 2) return null;
 
     var keyColIndex = headers.indexOf(keyCol);
@@ -107,7 +109,8 @@ function updateSheetRowByKey_(sheetName, keyCol, keyValue, patchObj) {
 function deleteSheetRowsWhere_(sheetName, predicateFn) {
   return withScriptLock_(function () {
     var sheet = getSheetOrThrow_(sheetName);
-    var headers = CTT_CONFIG.HEADERS[sheetName];
+    var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0]
+      .map(function (header) { return String(header || '').trim(); });
     var lastRow = sheet.getLastRow();
     if (lastRow < 2) return 0;
 

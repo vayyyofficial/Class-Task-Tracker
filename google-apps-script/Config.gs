@@ -8,19 +8,25 @@
  */
 
 var CTT_CONFIG = {
-  APP_NAME: 'Class Task Tracker',
+  APP_NAME: 'Kajenter Task',
   CLASS_NAME: 'X ICP TKJ',
   SCHOOL_NAME: 'SMK Telkom Malang',
   SPREADSHEET_NAME: 'CLASS TASK TRACKER - X ICP TKJ',
   DRIVE_ROOT_FOLDER_NAME: 'CLASS TASK TRACKER - X ICP TKJ',
   DRIVE_ATTACHMENTS_FOLDER_NAME: 'Lampiran Tugas',
   DRIVE_REPORTS_FOLDER_NAME: 'Laporan PDF',
+  DRIVE_TIMETABLE_FOLDER_NAME: 'Jadwal Pelajaran',
   SHEETS: {
     TASKS: 'Tasks',
     TASK_STATUS: 'TaskStatus',
     ACTIVITY_LOGS: 'ActivityLogs',
     ADMINS: 'Admins',
     SETTINGS: 'Settings',
+    TEACHERS: 'Teachers',
+    SUBJECTS: 'Subjects',
+    TEACHER_SUBJECTS: 'TeacherSubjects',
+    TIMETABLE: 'Timetable',
+    ACADEMIC_PERIODS: 'AcademicPeriods',
   },
   PROP_KEYS: {
     API_SECRET: 'API_SECRET',
@@ -28,6 +34,7 @@ var CTT_CONFIG = {
     DRIVE_FOLDER_ID: 'DRIVE_FOLDER_ID',
     ATTACHMENTS_FOLDER_ID: 'ATTACHMENTS_FOLDER_ID',
     REPORTS_FOLDER_ID: 'REPORTS_FOLDER_ID',
+    TIMETABLE_FOLDER_ID: 'TIMETABLE_FOLDER_ID',
   },
   HEADERS: {
     Tasks: [
@@ -46,6 +53,7 @@ var CTT_CONFIG = {
       'createdBy',
       'createdByName',
       'updatedAt',
+      'periodId',
     ],
     TaskStatus: [
       'taskId',
@@ -77,6 +85,7 @@ var CTT_CONFIG = {
       'createdAt',
       'lastLoginAt',
       'createdBy',
+      'mustChangePassword',
     ],
     Settings: [
       'key',
@@ -84,6 +93,11 @@ var CTT_CONFIG = {
       'description',
       'updatedAt',
     ],
+    Teachers: ['teacherId', 'name', 'whatsapp', 'isPersonal', 'isActive', 'createdAt', 'updatedAt'],
+    Subjects: ['subjectId', 'code', 'name', 'isActive', 'createdAt', 'updatedAt'],
+    TeacherSubjects: ['subjectId', 'teacherId', 'createdAt'],
+    Timetable: ['timetableId', 'fileId', 'fileName', 'mimeType', 'uploadedBy', 'uploadedAt', 'isActive'],
+    AcademicPeriods: ['periodId', 'academicYear', 'semester', 'startDate', 'endDate', 'name', 'status', 'notes', 'createdAt', 'updatedAt', 'updatedBy'],
   },
 };
 

@@ -24,6 +24,7 @@ function addDocumentHeader(doc: jsPDF, title: string, subtitle: string) {
   doc.setTextColor(215, 25, 32);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9);
+  doc.text('KAJENTER TASK', 14, 11);
   doc.text(
     `${MASTER_DATA.schoolName.toUpperCase()} · ${MASTER_DATA.className} · SEMESTER ${MASTER_DATA.semester.toUpperCase()} ${MASTER_DATA.academicYear}`,
     14,

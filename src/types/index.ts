@@ -6,6 +6,7 @@ export type StudentCompletionStatus = 'Pending' | 'Completed';
 
 export interface TaskRecord {
   taskId: string;
+  periodId: string;
   title: string;
   subjectId: string;
   teacherId: string;
@@ -20,6 +21,44 @@ export interface TaskRecord {
   createdBy: string;
   createdByName: string;
   updatedAt: string;
+}
+
+export interface TeacherRecord {
+  teacherId: string;
+  name: string;
+  whatsapp: string;
+  isPersonal: boolean;
+  isActive: boolean;
+}
+
+export interface SubjectRecord {
+  subjectId: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+  teacherIds: string[];
+}
+
+export interface AcademicPeriodRecord {
+  periodId: string;
+  academicYear: string;
+  semester: 'Gasal' | 'Genap';
+  startDate: string;
+  endDate: string;
+  name: string;
+  status: 'Active' | 'Archived';
+  notes: string;
+  updatedAt: string;
+}
+
+export interface TimetableRecord {
+  timetableId: string;
+  fileId: string;
+  fileName: string;
+  mimeType: string;
+  uploadedAt: string;
+  uploadedBy: string;
+  imageUrl: string;
 }
 
 export interface TaskStatusRecord {
@@ -63,6 +102,7 @@ export interface AdminUserPublic {
   createdAt: string;
   lastLoginAt: string;
   createdBy: string;
+  mustChangePassword?: boolean;
 }
 
 export type GoogleWorkspaceStageStatus =
@@ -94,6 +134,11 @@ export interface GoogleWorkspaceConnectionStatus {
     ActivityLogs: boolean;
     Admins: boolean;
     Settings: boolean;
+    Teachers: boolean;
+    Subjects: boolean;
+    TeacherSubjects: boolean;
+    Timetable: boolean;
+    AcademicPeriods: boolean;
   };
   allSheetsReady: boolean;
   stats: {
@@ -102,6 +147,11 @@ export interface GoogleWorkspaceConnectionStatus {
     activityLogsCount: number;
     adminsCount: number;
     settingsCount: number;
+    teachersCount: number;
+    subjectsCount: number;
+    teacherSubjectsCount: number;
+    timetableCount: number;
+    academicPeriodsCount: number;
   };
   checkedAt: string;
 }

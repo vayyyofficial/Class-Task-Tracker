@@ -5,6 +5,7 @@
 function normalizeTaskRow_(row) {
   return {
     taskId: String(row.taskId || ''),
+    periodId: String(row.periodId || ''),
     title: String(row.title || ''),
     subjectId: String(row.subjectId || ''),
     teacherId: String(row.teacherId || ''),
@@ -60,6 +61,7 @@ function createTaskRecord_(payload, actor, studentIds) {
   var now = nowIso_();
   var task = {
     taskId: generateId_('TSK'),
+    periodId: String(payload.periodId || ''),
     title: String(payload.title || '').trim(),
     subjectId: String(payload.subjectId || ''),
     teacherId: String(payload.teacherId || ''),
@@ -82,10 +84,13 @@ function createTaskRecord_(payload, actor, studentIds) {
   if (Array.isArray(studentIds) && studentIds.length > 0) {
     withScriptLock_(function () {
       var sheet = getSheetOrThrow_(CTT_CONFIG.SHEETS.TASK_STATUS);
+      var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0]
+        .map(function (header) { return String(header || '').trim(); });
       var rows = studentIds.map(function (sid) {
-        return [task.taskId, String(sid), 'Pending', '', '', ''];
+        var record = { taskId: task.taskId, studentId: String(sid), completionStatus: 'Pending', completedAt: '', markedBy: '', notes: '' };
+        return headers.map(function (header) { return record[header] === undefined ? '' : record[header]; });
       });
-      sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 6).setValues(rows);
+      sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, headers.length).setValues(rows);
     });
   }
 
@@ -128,6 +133,7 @@ function updateTaskRecord_(taskId, payload, actor) {
     deadline: String(payload.deadline || current.deadline),
     status: payload.status === 'Archived' ? 'Archived' : payload.status === 'Completed' ? 'Completed' : 'Active',
     updatedAt: nowIso_(),
+    periodId: String(payload.periodId || current.periodId || ''),
   };
 
   var updated = updateSheetRowByKey_(CTT_CONFIG.SHEETS.TASKS, 'taskId', taskId, patch);
@@ -201,14 +207,17 @@ function upsertStudentTaskStatus_(taskId, studentId, completionStatus, actor, no
 
   return withScriptLock_(function () {
     var sheet = getSheetOrThrow_(CTT_CONFIG.SHEETS.TASK_STATUS);
-    var headers = CTT_CONFIG.HEADERS.TaskStatus;
+    var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0]
+      .map(function (header) { return String(header || '').trim(); });
     var lastRow = sheet.getLastRow();
     var foundRow = -1;
 
     if (lastRow >= 2) {
       var values = sheet.getRange(2, 1, lastRow - 1, headers.length).getValues();
+      var taskIdIndex = headers.indexOf('taskId');
+      var studentIdIndex = headers.indexOf('studentId');
       for (var i = 0; i < values.length; i++) {
-        if (String(values[i][0]) === String(taskId) && String(values[i][1]) === String(studentId)) {
+        if (String(values[i][taskIdIndex]) === String(taskId) && String(values[i][studentIdIndex]) === String(studentId)) {
           foundRow = i + 2;
           break;
         }
@@ -224,14 +233,7 @@ function upsertStudentTaskStatus_(taskId, studentId, completionStatus, actor, no
       notes: String(notes || ''),
     };
 
-    var rowArr = [
-      record.taskId,
-      record.studentId,
-      record.completionStatus,
-      record.completedAt,
-      record.markedBy,
-      record.notes,
-    ];
+    var rowArr = headers.map(function (header) { return record[header] === undefined ? '' : record[header]; });
 
     if (foundRow >= 2) {
       sheet.getRange(foundRow, 1, 1, headers.length).setValues([rowArr]);
@@ -259,15 +261,18 @@ function bulkUpsertTaskStatus_(taskId, studentIds, completionStatus, actor) {
 
   return withScriptLock_(function () {
     var sheet = getSheetOrThrow_(CTT_CONFIG.SHEETS.TASK_STATUS);
-    var headers = CTT_CONFIG.HEADERS.TaskStatus;
+    var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0]
+      .map(function (header) { return String(header || '').trim(); });
     var lastRow = sheet.getLastRow();
     var rowByStudent = {};
 
     if (lastRow >= 2) {
       var values = sheet.getRange(2, 1, lastRow - 1, headers.length).getValues();
+      var taskIdIndex = headers.indexOf('taskId');
+      var studentIdIndex = headers.indexOf('studentId');
       for (var i = 0; i < values.length; i++) {
-        if (String(values[i][0]) === String(taskId)) {
-          rowByStudent[String(values[i][1])] = i + 2;
+        if (String(values[i][taskIdIndex]) === String(taskId)) {
+          rowByStudent[String(values[i][studentIdIndex])] = i + 2;
         }
       }
     }
@@ -277,7 +282,8 @@ function bulkUpsertTaskStatus_(taskId, studentIds, completionStatus, actor) {
 
     for (var s = 0; s < studentIds.length; s++) {
       var sid = String(studentIds[s]);
-      var rowArr = [taskId, sid, nextStatus, completedAt, markedBy, ''];
+      var statusRecord = { taskId: taskId, studentId: sid, completionStatus: nextStatus, completedAt: completedAt, markedBy: markedBy, notes: '' };
+      var rowArr = headers.map(function (header) { return statusRecord[header] === undefined ? '' : statusRecord[header]; });
       if (rowByStudent[sid]) {
         sheet.getRange(rowByStudent[sid], 1, 1, headers.length).setValues([rowArr]);
       } else {

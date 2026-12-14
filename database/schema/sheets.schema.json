@@ -22,7 +22,8 @@
         "status",
         "createdBy",
         "createdByName",
-        "updatedAt"
+        "updatedAt",
+        "periodId"
       ]
     },
     {
@@ -65,7 +66,8 @@
         "isActive",
         "createdAt",
         "lastLoginAt",
-        "createdBy"
+        "createdBy",
+        "mustChangePassword"
       ]
     },
     {
@@ -77,6 +79,11 @@
         "description",
         "updatedAt"
       ]
-    }
+    },
+    {"name":"Teachers","primaryKey":["teacherId"],"headers":["teacherId","name","whatsapp","isPersonal","isActive","createdAt","updatedAt"]},
+    {"name":"Subjects","primaryKey":["subjectId"],"headers":["subjectId","code","name","isActive","createdAt","updatedAt"]},
+    {"name":"TeacherSubjects","primaryKey":["subjectId","teacherId"],"headers":["subjectId","teacherId","createdAt"]},
+    {"name":"Timetable","primaryKey":["timetableId"],"headers":["timetableId","fileId","fileName","mimeType","uploadedBy","uploadedAt","isActive"]},
+    {"name":"AcademicPeriods","primaryKey":["periodId"],"headers":["periodId","academicYear","semester","startDate","endDate","name","status","notes","createdAt","updatedAt","updatedBy"]}
   ]
 }

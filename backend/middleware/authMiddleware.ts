@@ -13,6 +13,7 @@ export interface AuthenticatedAdmin {
   createdAt: string;
   lastLoginAt: string;
   createdBy: string;
+  mustChangePassword: boolean;
 }
 
 export interface AuthedRequest extends Request {
@@ -82,6 +83,18 @@ export async function requireAuth(
   } catch (err) {
     next(err);
   }
+}
+
+export function requirePasswordUpdated(
+  req: AuthedRequest,
+  res: Response,
+  next: NextFunction
+): void {
+  if (req.admin?.mustChangePassword) {
+    res.status(403).json({ ok: false, code: 'PASSWORD_CHANGE_REQUIRED', error: 'Ganti password awal sebelum menggunakan fitur pengelola.' });
+    return;
+  }
+  next();
 }
 
 export function requireSuperAdmin(

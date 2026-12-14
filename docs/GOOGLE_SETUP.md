@@ -1,6 +1,18 @@
 # Panduan Setup Google Spreadsheet, Google Apps Script & Google Drive
 
-Ikuti langkah berikut ketika Anda sudah siap menghubungkan website ke akun Google Workspace Anda.
+Untuk instalasi baru, ikuti langkah-langkah di bawah. Untuk Kajenter Task yang sudah terhubung ke production, ikuti **Pembaruan Existing Deployment** terlebih dahulu; jangan membuat project baru atau menjalankan inisialisasi database.
+
+## Pembaruan Existing Deployment
+
+1. Periksa susunan file `.gs` di project production. Jika project hanya memakai satu `Code.gs`, jalankan `npm run build:gas` di repo lalu salin seluruh isi `google-apps-script/Code.gs` ke file `Code.gs` yang sama. Bundel ini memuat aksi `bootstrapAdmin` serta `migratePrimarySuperAdmin`.
+2. Jika project production memakai file modular terpisah, **jangan** menambahkan bundel ke samping file-file tersebut. Perbarui isi `Config.gs`, `Api.gs`, `AuthService.gs`, `DriveService.gs`, dan `Setup.gs` dari file dengan nama yang sama di `google-apps-script/`; biarkan modul lain tetap ada.
+3. Simpan. Jangan mengganti `appsscript.json`, jangan membuat project baru, dan jangan mengubah Script Properties.
+4. Buka **Deploy → Manage deployments**, edit Web App yang saat ini dipakai backend, pilih **New version**, lalu deploy. Pertahankan konfigurasi eksekusi/akses yang ada dan URL `/exec` deployment tersebut.
+5. Jangan klik **New deployment**, jangan jalankan `initializeDatabase()`, dan jangan menyalin nilai ID atau secret ke source. Spreadsheet ID, Folder ID, `API_SECRET`, data sheet, dan password hash tetap berada di project/Spreadsheet lama.
+6. Verifikasi URL Web App yang sama dengan `?action=health`; respons harus menampilkan `Kajenter Task GAS API`.
+7. Jika migrasi Super Admin kemudian gagal karena jumlah Super Admin lebih dari satu atau username sudah digunakan, jangan menghapus akun. Pesan API akan menghentikan migrasi tanpa perubahan; tinjau akun terkait terlebih dahulu.
+
+Untuk migrasi akun, jalankan backend terbaru, masuk dengan akun Super Admin lama, buka **Pengaturan Akun**, lalu pilih **Perbarui Identitas dengan Aman**. Migrasi mempertahankan ID akun dan password hash. Setelah berhasil, keluar lalu masuk dengan `kajenter.35` dan password yang sama.
 
 ---
 

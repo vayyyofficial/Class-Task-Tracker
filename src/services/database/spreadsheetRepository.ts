@@ -12,6 +12,10 @@ import type {
   TaskRecord,
   TaskStatusRecord,
   TaskWithMetrics,
+  TeacherRecord,
+  SubjectRecord,
+  AcademicPeriodRecord,
+  TimetableRecord,
 } from '../../types';
 import {
   sanitizeStorageFileName,
@@ -46,6 +50,74 @@ export const spreadsheetRepository: TaskTrackerRepository = {
       method: 'POST',
       body: {},
     });
+  },
+
+  async migrateWorkspaceDatabase() {
+    return apiRequest<{ migration: Record<string, unknown>; status: GoogleWorkspaceConnectionStatus }>('/api/setup/migrate', {
+      method: 'POST', body: {},
+    });
+  },
+
+  async getTeachers(includeInactive = false): Promise<TeacherRecord[]> {
+    return apiRequest<TeacherRecord[]>(includeInactive ? '/api/admin/teachers' : '/api/public/teachers');
+  },
+
+  async saveTeacher(input) {
+    const { teacherId, ...body } = input;
+    return teacherId
+      ? apiRequest<TeacherRecord>(`/api/admin/teachers/${encodeURIComponent(teacherId)}`, { method: 'PATCH', body })
+      : apiRequest<TeacherRecord>('/api/admin/teachers', { method: 'POST', body });
+  },
+
+  async archiveTeacher(teacherId) {
+    await apiRequest(`/api/admin/teachers/${encodeURIComponent(teacherId)}/archive`, { method: 'POST', body: {} });
+  },
+
+  async getSubjects(includeInactive = false): Promise<SubjectRecord[]> {
+    return apiRequest<SubjectRecord[]>(includeInactive ? '/api/admin/subjects' : '/api/public/subjects');
+  },
+
+  async saveSubject(input) {
+    const { subjectId, ...subject } = input;
+    return subjectId
+      ? apiRequest<SubjectRecord>(`/api/admin/subjects/${encodeURIComponent(subjectId)}`, { method: 'PATCH', body: { subject } })
+      : apiRequest<SubjectRecord>('/api/admin/subjects', { method: 'POST', body: subject });
+  },
+
+  async archiveSubject(subjectId) {
+    await apiRequest(`/api/admin/subjects/${encodeURIComponent(subjectId)}/archive`, { method: 'POST', body: {} });
+  },
+
+  async getAcademicPeriods(includeInactive = false): Promise<AcademicPeriodRecord[]> {
+    return apiRequest<AcademicPeriodRecord[]>(includeInactive ? '/api/admin/academic-periods' : '/api/public/academic-periods');
+  },
+
+  async saveAcademicPeriod(input) {
+    const { periodId, ...period } = input;
+    return periodId
+      ? apiRequest<AcademicPeriodRecord>(`/api/admin/academic-periods/${encodeURIComponent(periodId)}`, { method: 'PATCH', body: period })
+      : apiRequest<AcademicPeriodRecord>('/api/admin/academic-periods', { method: 'POST', body: period });
+  },
+
+  async activateAcademicPeriod(periodId) {
+    return apiRequest<AcademicPeriodRecord>(`/api/admin/academic-periods/${encodeURIComponent(periodId)}/activate`, { method: 'POST', body: {} });
+  },
+
+  async getTimetable(): Promise<TimetableRecord | null> {
+    return apiRequest<TimetableRecord | null>('/api/public/timetable');
+  },
+
+  async uploadTimetable(file: File): Promise<TimetableRecord> {
+    if (!file.type || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size <= 0 || file.size > 5 * 1024 * 1024) {
+      throw new Error('Pilih gambar PNG, JPG, JPEG, atau WebP dengan ukuran maksimal 5 MB.');
+    }
+    return apiRequest<TimetableRecord>('/api/admin/timetable', {
+      method: 'POST', body: { fileName: file.name, mimeType: file.type, base64Data: await blobToBase64(file) },
+    });
+  },
+
+  async deleteTimetable() {
+    await apiRequest('/api/admin/timetable', { method: 'DELETE' });
   },
 
   async getPublicDashboard(): Promise<DashboardFetchResult> {
@@ -266,6 +338,17 @@ export const spreadsheetRepository: TaskTrackerRepository = {
     return apiRequest<AdminUserPublic[]>('/api/admin/users');
   },
 
+  async migratePrimarySuperAdmin() {
+    return apiRequest<{
+      migrated: boolean;
+      admin: AdminUserPublic;
+      activityLogRecorded?: boolean;
+    }>('/api/admin/migrate-primary-super-admin', {
+      method: 'POST',
+      body: {},
+    });
+  },
+
   async createAdminUserAccount(input: {
     email: string;
     username: string;
@@ -284,5 +367,9 @@ export const spreadsheetRepository: TaskTrackerRepository = {
       method: 'PATCH',
       body: patch,
     });
+  },
+
+  async deleteSecretaryAccount(adminId) {
+    await apiRequest(`/api/admin/users/${encodeURIComponent(adminId)}`, { method: 'DELETE' });
   },
 };

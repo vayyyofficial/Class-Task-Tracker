@@ -34,6 +34,7 @@ function toPublicAdmin(admin: AdminAuthRow | AuthenticatedAdmin): AuthenticatedA
     createdAt: admin.createdAt || '',
     lastLoginAt: admin.lastLoginAt || '',
     createdBy: admin.createdBy || '',
+    mustChangePassword: Boolean(admin.mustChangePassword),
   };
 }
 
@@ -122,45 +123,22 @@ authRouter.post('/auth/bootstrap', async (req, res, next) => {
       return;
     }
 
-    const email = String(req.body?.email || '').trim().toLowerCase();
-    const username = String(req.body?.username || '').trim().toLowerCase();
-    const fullName = String(req.body?.fullName || '').trim();
+    // The class system has one canonical owner account. These values are enforced
+    // server-side so an initial setup cannot accidentally create a second identity.
+    const username = 'kajenter.35';
+    const fullName = 'Kajenter';
     const password = String(req.body?.password || '');
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      res.status(400).json({ ok: false, error: 'Format email tidak valid.' });
-      return;
-    }
-    if (!/^[a-z0-9_.-]{3,32}$/.test(username)) {
-      res.status(400).json({
-        ok: false,
-        error: 'Username harus 3–32 karakter (huruf, angka, titik, garis bawah, atau tanda hubung).',
-      });
-      return;
-    }
-    if (fullName.length < 2) {
-      res.status(400).json({ ok: false, error: 'Nama lengkap minimal 2 karakter.' });
-      return;
-    }
     if (password.length < 8) {
       res.status(400).json({ ok: false, error: 'Password minimal 8 karakter.' });
-      return;
-    }
-
-    const status = await callGasAction<{ needsBootstrap: boolean }>('getAuthBootstrapStatus');
-    if (!status.needsBootstrap) {
-      res.status(409).json({
-        ok: false,
-        error: 'Super Admin pertama sudah terdaftar. Silakan login menggunakan akun yang tersedia.',
-      });
       return;
     }
 
     const passwordHash = hashPassword(password);
     const nowIso = new Date().toISOString();
 
-    const created = await callGasAction<AuthenticatedAdmin>('createAdmin', {
-      email,
+    const created = await callGasAction<AuthenticatedAdmin>('bootstrapAdmin', {
+      email: '',
       username,
       fullName,
       role: 'SUPER_ADMIN',
@@ -276,14 +254,16 @@ authRouter.post('/auth/change-password', requireAuth, async (req: AuthedRequest,
       return;
     }
 
-    if (currentPassword) {
-      const lookup = await callGasAction<{ admin: AdminAuthRow | null }>('getAdminForAuth', {
-        identifier: actor.email,
-      });
-      if (!lookup.admin || !verifyPassword(currentPassword, lookup.admin.passwordHash)) {
-        res.status(400).json({ ok: false, error: 'Password saat ini tidak sesuai.' });
-        return;
-      }
+    if (!currentPassword) {
+      res.status(400).json({ ok: false, error: 'Password saat ini wajib diisi.' });
+      return;
+    }
+    const lookup = await callGasAction<{ admin: AdminAuthRow | null }>('getAdminForAuth', {
+      identifier: actor.username,
+    });
+    if (!lookup.admin || !verifyPassword(currentPassword, lookup.admin.passwordHash)) {
+      res.status(400).json({ ok: false, error: 'Password saat ini tidak sesuai.' });
+      return;
     }
 
     const passwordHash = hashPassword(newPassword);
@@ -291,7 +271,7 @@ authRouter.post('/auth/change-password', requireAuth, async (req: AuthedRequest,
       'updateAdmin',
       {
         adminId: actor.adminId,
-        patch: { passwordHash },
+        patch: { passwordHash, mustChangePassword: false },
       },
       { adminId: actor.adminId, fullName: actor.fullName }
     );

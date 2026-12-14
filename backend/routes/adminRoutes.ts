@@ -2,10 +2,10 @@ import { Router } from 'express';
 import {
   MASTER_DATA,
   getActiveStudents,
-  getInstructorsForSubject,
 } from '../../src/config/masterData';
 import {
   requireAuth,
+  requirePasswordUpdated,
   requireSuperAdmin,
   type AuthedRequest,
   type AuthenticatedAdmin,
@@ -15,7 +15,149 @@ import { callGasAction } from '../services/gasClient';
 
 export const adminRouter = Router();
 
-adminRouter.use('/admin', requireAuth);
+adminRouter.use('/admin', requireAuth, requirePasswordUpdated);
+
+adminRouter.get('/admin/teachers', async (_req, res, next) => {
+  try { res.json({ ok: true, data: await callGasAction('getTeachers', { includeInactive: true }) }); }
+  catch (err) { next(err); }
+});
+
+adminRouter.post('/admin/teachers', async (req: AuthedRequest, res, next) => {
+  try {
+    const name = String(req.body?.name || '').trim();
+    const whatsapp = String(req.body?.whatsapp || '').replace(/[\s()-]/g, '');
+    if (name.length < 2) { res.status(400).json({ ok: false, error: 'Nama guru minimal 2 karakter.' }); return; }
+    if (whatsapp && !/^\+[1-9]\d{7,14}$/.test(whatsapp)) { res.status(400).json({ ok: false, error: 'Nomor WhatsApp harus berformat internasional, contoh +628123456789.' }); return; }
+    const teacher = await callGasAction('createTeacher', { name, whatsapp, isPersonal: req.body?.isPersonal !== false }, { adminId: req.admin!.adminId, fullName: req.admin!.fullName });
+    res.status(201).json({ ok: true, data: teacher });
+  } catch (err) { next(err); }
+});
+
+adminRouter.patch('/admin/teachers/:teacherId', async (req: AuthedRequest, res, next) => {
+  try {
+    const name = String(req.body?.name || '').trim();
+    const whatsapp = String(req.body?.whatsapp || '').replace(/[\s()-]/g, '');
+    if (name.length < 2) { res.status(400).json({ ok: false, error: 'Nama guru minimal 2 karakter.' }); return; }
+    if (whatsapp && !/^\+[1-9]\d{7,14}$/.test(whatsapp)) { res.status(400).json({ ok: false, error: 'Nomor WhatsApp harus berformat internasional.' }); return; }
+    const teacher = await callGasAction('updateTeacher', { teacherId: req.params.teacherId, patch: { name, whatsapp } }, { adminId: req.admin!.adminId, fullName: req.admin!.fullName });
+    res.json({ ok: true, data: teacher });
+  } catch (err) { next(err); }
+});
+
+adminRouter.post('/admin/teachers/:teacherId/archive', async (req: AuthedRequest, res, next) => {
+  try {
+    const teacher = await callGasAction('archiveTeacher', { teacherId: req.params.teacherId }, { adminId: req.admin!.adminId, fullName: req.admin!.fullName });
+    res.json({ ok: true, data: teacher });
+  } catch (err) { next(err); }
+});
+
+adminRouter.get('/admin/subjects', async (_req, res, next) => {
+  try { res.json({ ok: true, data: await callGasAction('getSubjects', { includeInactive: true }) }); }
+  catch (err) { next(err); }
+});
+
+adminRouter.post('/admin/subjects', async (req: AuthedRequest, res, next) => {
+  try {
+    const code = String(req.body?.code || '').trim();
+    const name = String(req.body?.name || '').trim();
+    const teacherIds = Array.isArray(req.body?.teacherIds) ? req.body.teacherIds.map(String) : [];
+    if (code.length < 2 || name.length < 2) { res.status(400).json({ ok: false, error: 'Kode dan nama mapel wajib diisi.' }); return; }
+    const subject = await callGasAction('createSubject', { code, name, teacherIds }, { adminId: req.admin!.adminId, fullName: req.admin!.fullName });
+    res.status(201).json({ ok: true, data: subject });
+  } catch (err) { next(err); }
+});
+
+adminRouter.patch('/admin/subjects/:subjectId', async (req: AuthedRequest, res, next) => {
+  try {
+    const subject = req.body?.subject || {};
+    if (String(subject.code || '').trim().length < 2 || String(subject.name || '').trim().length < 2) { res.status(400).json({ ok: false, error: 'Kode dan nama mapel wajib diisi.' }); return; }
+    const result = await callGasAction('updateSubject', { subjectId: req.params.subjectId, subject }, { adminId: req.admin!.adminId, fullName: req.admin!.fullName });
+    res.json({ ok: true, data: result });
+  } catch (err) { next(err); }
+});
+
+adminRouter.post('/admin/subjects/:subjectId/archive', async (req: AuthedRequest, res, next) => {
+  try {
+    const result = await callGasAction('archiveSubject', { subjectId: req.params.subjectId }, { adminId: req.admin!.adminId, fullName: req.admin!.fullName });
+    res.json({ ok: true, data: result });
+  } catch (err) { next(err); }
+});
+
+adminRouter.get('/admin/academic-periods', async (_req, res, next) => {
+  try { res.json({ ok: true, data: await callGasAction('getAcademicPeriods') }); }
+  catch (err) { next(err); }
+});
+
+adminRouter.post('/admin/academic-periods', async (req: AuthedRequest, res, next) => {
+  try {
+    const period = req.body || {};
+    if (!/^\d{4}\/\d{4}$/.test(String(period.academicYear || ''))) { res.status(400).json({ ok: false, error: 'Tahun ajaran harus berformat YYYY/YYYY.' }); return; }
+    if (!['Gasal', 'Genap'].includes(String(period.semester || ''))) { res.status(400).json({ ok: false, error: 'Semester tidak valid.' }); return; }
+    if (String(period.name || '').trim().length < 3) { res.status(400).json({ ok: false, error: 'Nama periode minimal 3 karakter.' }); return; }
+    const saved = await callGasAction('saveAcademicPeriod', { period }, { adminId: req.admin!.adminId, fullName: req.admin!.fullName });
+    res.status(201).json({ ok: true, data: saved });
+  } catch (err) { next(err); }
+});
+
+adminRouter.patch('/admin/academic-periods/:periodId', async (req: AuthedRequest, res, next) => {
+  try {
+    const period = req.body || {};
+    if (!/^\d{4}\/\d{4}$/.test(String(period.academicYear || '')) || !['Gasal', 'Genap'].includes(String(period.semester || '')) || String(period.name || '').trim().length < 3) {
+      res.status(400).json({ ok: false, error: 'Tahun ajaran, semester, atau nama periode tidak valid.' }); return;
+    }
+    const saved = await callGasAction('saveAcademicPeriod', { periodId: req.params.periodId, period }, { adminId: req.admin!.adminId, fullName: req.admin!.fullName });
+    res.json({ ok: true, data: saved });
+  } catch (err) { next(err); }
+});
+
+adminRouter.post('/admin/academic-periods/:periodId/activate', async (req: AuthedRequest, res, next) => {
+  try {
+    const saved = await callGasAction('activateAcademicPeriod', { periodId: req.params.periodId }, { adminId: req.admin!.adminId, fullName: req.admin!.fullName });
+    res.json({ ok: true, data: saved });
+  } catch (err) { next(err); }
+});
+
+adminRouter.post('/admin/timetable', async (req: AuthedRequest, res, next) => {
+  try {
+    const fileName = String(req.body?.fileName || '').trim().replace(/[\\/:*?"<>|]/g, '-').slice(0, 120);
+    const mimeType = String(req.body?.mimeType || '');
+    const base64Data = String(req.body?.base64Data || '');
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(mimeType)) { res.status(400).json({ ok: false, error: 'Format jadwal harus PNG, JPG, JPEG, atau WebP.' }); return; }
+    if (!base64Data || base64Data.length > 7_000_000) { res.status(400).json({ ok: false, error: 'File jadwal kosong atau melebihi batas 5 MB.' }); return; }
+    const timetable = await callGasAction('saveTimetable', { fileName, mimeType, base64Data }, { adminId: req.admin!.adminId, fullName: req.admin!.fullName });
+    res.status(201).json({ ok: true, data: timetable });
+  } catch (err) { next(err); }
+});
+
+adminRouter.delete('/admin/timetable', async (req: AuthedRequest, res, next) => {
+  try {
+    const result = await callGasAction('deleteTimetable', {}, { adminId: req.admin!.adminId, fullName: req.admin!.fullName });
+    res.json({ ok: true, data: result });
+  } catch (err) { next(err); }
+});
+
+adminRouter.post('/admin/migrate-primary-super-admin', requireSuperAdmin, async (req: AuthedRequest, res, next) => {
+  try {
+    const actor = req.admin!;
+    const result = await callGasAction<{ migrated: boolean; admin: AuthenticatedAdmin }>(
+      'migratePrimarySuperAdmin',
+      { adminId: actor.adminId },
+      { adminId: actor.adminId, fullName: actor.fullName }
+    );
+    if (
+      result.admin.adminId !== actor.adminId ||
+      result.admin.username !== 'kajenter.35' ||
+      result.admin.fullName !== 'Kajenter' ||
+      Boolean(result.admin.email)
+    ) {
+      res.status(502).json({ ok: false, error: 'Hasil migrasi tidak cocok dengan identitas yang diharapkan.' });
+      return;
+    }
+    res.json({ ok: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+});
 
 function validateTaskPayload(body: Record<string, unknown>) {
   const title = String(body.title || '').trim();
@@ -31,13 +173,6 @@ function validateTaskPayload(body: Record<string, unknown>) {
   const status = String(body.status || 'Active');
 
   if (title.length < 3) throw new Error('Nama tugas wajib diisi minimal 3 karakter.');
-  if (!MASTER_DATA.subjects.some((s) => s.id === subjectId)) {
-    throw new Error('Mata pelajaran tidak valid pada master data.');
-  }
-  const allowedInstructors = getInstructorsForSubject(subjectId, MASTER_DATA);
-  if (!allowedInstructors.some((t) => t.id === teacherId)) {
-    throw new Error('Guru/pengajar tidak sesuai dengan mata pelajaran yang dipilih.');
-  }
   if (!deadline) throw new Error('Deadline tugas wajib diisi.');
   if (!['Active', 'Completed', 'Archived'].includes(status)) {
     throw new Error('Status tugas tidak valid.');
@@ -56,6 +191,7 @@ function validateTaskPayload(body: Record<string, unknown>) {
 
   return {
     title,
+    periodId: '',
     subjectId,
     teacherId,
     description,
@@ -70,11 +206,27 @@ function validateTaskPayload(body: Record<string, unknown>) {
   };
 }
 
+async function validateDynamicTaskReferences(subjectId: string, teacherId: string): Promise<void> {
+  const [subjects, teachers] = await Promise.all([
+    callGasAction<Array<{ subjectId: string; isActive: boolean; teacherIds: string[] }>>('getSubjects'),
+    callGasAction<Array<{ teacherId: string; isActive: boolean }>>('getTeachers'),
+  ]);
+  const subject = subjects.find((item) => item.subjectId === subjectId && item.isActive);
+  if (!subject) throw new Error('Mata pelajaran tidak aktif atau tidak ditemukan.');
+  const teacher = teachers.find((item) => item.teacherId === teacherId && item.isActive);
+  if (!teacher || !subject.teacherIds.includes(teacherId)) {
+    throw new Error('Guru/pengajar tidak aktif atau tidak terdaftar pada mata pelajaran ini.');
+  }
+}
+
 // CRUD Tugas
 adminRouter.post('/admin/tasks', async (req: AuthedRequest, res, next) => {
   try {
     const actor = req.admin!;
     const validated = validateTaskPayload(req.body || {});
+    await validateDynamicTaskReferences(validated.subjectId, validated.teacherId);
+    const period = await callGasAction<{ periodId: string }>('getActiveAcademicPeriod');
+    validated.periodId = period.periodId;
     const studentIds = getActiveStudents(MASTER_DATA).map((s) => s.studentId);
 
     const created = await callGasAction(
@@ -93,6 +245,9 @@ adminRouter.put('/admin/tasks/:taskId', async (req: AuthedRequest, res, next) =>
     const actor = req.admin!;
     const taskId = String(req.params.taskId || '').trim();
     const validated = validateTaskPayload(req.body || {});
+    await validateDynamicTaskReferences(validated.subjectId, validated.teacherId);
+    const existing = await callGasAction<{ task: { periodId?: string } }>('getTaskDetail', { taskId });
+    validated.periodId = existing.task.periodId || '';
     const updated = await callGasAction(
       'updateTask',
       { taskId, task: validated },
@@ -315,10 +470,11 @@ adminRouter.post('/admin/users', requireSuperAdmin, async (req: AuthedRequest, r
     const email = String(req.body?.email || '').trim().toLowerCase();
     const username = String(req.body?.username || '').trim().toLowerCase();
     const fullName = String(req.body?.fullName || '').trim();
-    const role = req.body?.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'SECRETARY';
+    // The first account is the only Super Admin; all accounts created here are secretaries.
+    const role = 'SECRETARY';
     const password = String(req.body?.password || '');
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       res.status(400).json({ ok: false, error: 'Format email tidak valid.' });
       return;
     }
@@ -343,6 +499,7 @@ adminRouter.post('/admin/users', requireSuperAdmin, async (req: AuthedRequest, r
       role,
       passwordHash,
       isActive: true,
+      mustChangePassword: true,
       createdBy: actor.adminId,
       actorId: actor.adminId,
       actorName: actor.fullName,
@@ -373,6 +530,17 @@ adminRouter.patch('/admin/users/:adminId', async (req: AuthedRequest, res, next)
     }
 
     const patch: Record<string, unknown> = {};
+    const currentTarget = await callGasAction<AuthenticatedAdmin | null>('getAdminById', {
+      adminId: targetAdminId,
+    });
+    if (!currentTarget) {
+      res.status(404).json({ ok: false, error: 'Akun pengelola tidak ditemukan.' });
+      return;
+    }
+    if (currentTarget.role === 'SUPER_ADMIN' && (req.body?.isActive === false || req.body?.role !== undefined)) {
+      res.status(400).json({ ok: false, error: 'Identitas dan hak akses Super Admin utama tidak dapat diubah dari panel ini.' });
+      return;
+    }
     if (req.body?.fullName !== undefined) {
       patch.fullName = String(req.body.fullName).trim();
     }
@@ -380,14 +548,15 @@ adminRouter.patch('/admin/users/:adminId', async (req: AuthedRequest, res, next)
       patch.avatarUrl = String(req.body.avatarUrl).trim();
     }
     if (actor.role === 'SUPER_ADMIN' && !isSelf) {
-      if (req.body?.role !== undefined) {
-        patch.role = req.body.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'SECRETARY';
+      if (req.body?.role !== undefined && currentTarget.role !== 'SUPER_ADMIN') {
+        patch.role = 'SECRETARY';
       }
-      if (req.body?.isActive !== undefined) {
+      if (req.body?.isActive !== undefined && currentTarget.role !== 'SUPER_ADMIN') {
         patch.isActive = Boolean(req.body.isActive);
       }
       if (req.body?.newPassword) {
         patch.passwordHash = hashPassword(String(req.body.newPassword));
+        patch.mustChangePassword = true;
       }
     }
 
@@ -400,6 +569,17 @@ adminRouter.patch('/admin/users/:adminId', async (req: AuthedRequest, res, next)
   } catch (err) {
     next(err);
   }
+});
+
+adminRouter.delete('/admin/users/:adminId', requireSuperAdmin, async (req: AuthedRequest, res, next) => {
+  try {
+    const result = await callGasAction<{ deleted: boolean; adminId: string }>(
+      'deleteSecretary',
+      { adminId: String(req.params.adminId || '') },
+      { adminId: req.admin!.adminId, fullName: req.admin!.fullName }
+    );
+    res.json({ ok: true, data: result });
+  } catch (err) { next(err); }
 });
 
 // Backup JSON ke Google Drive (Khusus Super Admin)

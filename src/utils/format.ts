@@ -3,7 +3,12 @@ import type { TaskWithMetrics } from '../types';
 
 export function formatDateId(value: string, withTime = false): string {
   if (!value) return '-';
-  const date = new Date(value);
+  // Parse date-only values as a calendar date in Jakarta. `new Date('YYYY-MM-DD')`
+  // treats the value as UTC midnight and can display the previous day in WIB.
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  const date = dateOnly
+    ? new Date(Date.UTC(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]), 12))
+    : new Date(value);
   if (Number.isNaN(date.getTime())) return value;
 
   return new Intl.DateTimeFormat('id-ID', {
@@ -13,6 +18,22 @@ export function formatDateId(value: string, withTime = false): string {
     year: 'numeric',
     ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),
   }).format(date);
+}
+
+export function jakartaDateTimeInputValue(isoOrEmpty: string): string {
+  if (!isoOrEmpty) return '';
+  const date = new Date(isoOrEmpty);
+  if (Number.isNaN(date.getTime())) return '';
+  const jakarta = new Date(date.getTime() + 7 * 60 * 60 * 1000);
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return `${jakarta.getUTCFullYear()}-${pad(jakarta.getUTCMonth() + 1)}-${pad(jakarta.getUTCDate())}T${pad(jakarta.getUTCHours())}:${pad(jakarta.getUTCMinutes())}`;
+}
+
+export function jakartaDateTimeInputToIso(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
+  if (!match) return '';
+  const [, year, month, day, hour, minute] = match;
+  return new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour) - 7, Number(minute))).toISOString();
 }
 
 export function formatShortDateTime(value: string): string {
@@ -91,7 +112,7 @@ export function buildWhatsAppAnnouncement(
   pendingStudents: StudentMaster[],
   className: string
 ): string {
-  const deadlineText = formatDateId(task.deadline, true);
+  const deadlineText = formatDateId(task.deadline);
   const lines = [
     '*PENGUMUMAN KETUNTASAN TUGAS*',
     `Kelas: ${className}`,
@@ -99,7 +120,7 @@ export function buildWhatsAppAnnouncement(
     `Mata Pelajaran: ${task.subjectName}`,
     `Tugas: ${task.title}`,
     `Guru: ${task.teacherName}`,
-    `*Deadline: ${deadlineText} WIB*`,
+    `*Deadline: ${deadlineText}*`,
     '',
   ];
 

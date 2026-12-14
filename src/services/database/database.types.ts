@@ -14,6 +14,10 @@ import type {
   TaskRecord,
   TaskStatusRecord,
   TaskWithMetrics,
+  TeacherRecord,
+  SubjectRecord,
+  AcademicPeriodRecord,
+  TimetableRecord,
 } from '../../types';
 
 export interface TaskUpsertInput {
@@ -55,6 +59,19 @@ export interface TaskTrackerRepository {
     initialization: Record<string, unknown>;
     status: GoogleWorkspaceConnectionStatus;
   }>;
+  migrateWorkspaceDatabase(): Promise<{ migration: Record<string, unknown>; status: GoogleWorkspaceConnectionStatus }>;
+  getTeachers(includeInactive?: boolean): Promise<TeacherRecord[]>;
+  saveTeacher(input: { teacherId?: string; name: string; whatsapp: string; isPersonal?: boolean }): Promise<TeacherRecord>;
+  archiveTeacher(teacherId: string): Promise<void>;
+  getSubjects(includeInactive?: boolean): Promise<SubjectRecord[]>;
+  saveSubject(input: { subjectId?: string; code: string; name: string; teacherIds: string[] }): Promise<SubjectRecord>;
+  archiveSubject(subjectId: string): Promise<void>;
+  getAcademicPeriods(includeInactive?: boolean): Promise<AcademicPeriodRecord[]>;
+  saveAcademicPeriod(input: Omit<AcademicPeriodRecord, 'periodId' | 'updatedAt'> & { periodId?: string }): Promise<AcademicPeriodRecord>;
+  activateAcademicPeriod(periodId: string): Promise<AcademicPeriodRecord>;
+  getTimetable(): Promise<TimetableRecord | null>;
+  uploadTimetable(file: File): Promise<TimetableRecord>;
+  deleteTimetable(): Promise<void>;
   getPublicDashboard(): Promise<DashboardFetchResult>;
   getTasks(): Promise<{ tasks: TaskRecord[]; statuses: TaskStatusRecord[] }>;
   getTaskDetail(taskId: string): Promise<{ task: TaskRecord; statuses: TaskStatusRecord[] }>;
@@ -102,6 +119,11 @@ export interface TaskTrackerRepository {
   logoutAdmin(): Promise<void>;
   changeOwnPassword(input: { currentPassword?: string; newPassword: string }): Promise<void>;
   fetchAdminUsers(): Promise<AdminUserPublic[]>;
+  migratePrimarySuperAdmin(): Promise<{
+    migrated: boolean;
+    admin: AdminUserPublic;
+    activityLogRecorded?: boolean;
+  }>;
   createAdminUserAccount(input: {
     email: string;
     username: string;
@@ -119,4 +141,5 @@ export interface TaskTrackerRepository {
       newPassword?: string;
     }
   ): Promise<AdminUserPublic>;
+  deleteSecretaryAccount(adminId: string): Promise<void>;
 }

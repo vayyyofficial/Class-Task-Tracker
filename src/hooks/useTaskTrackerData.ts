@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { MASTER_DATA, getActiveStudents, getAllInstructors } from '../config/masterData';
+import { MASTER_DATA, getActiveStudents } from '../config/masterData';
 import { databaseRepository } from '../services/database';
 import type {
   AdminUserPublic,
@@ -7,6 +7,9 @@ import type {
   TaskRecord,
   TaskStatusRecord,
   TaskWithMetrics,
+  SubjectRecord,
+  TeacherRecord,
+  AcademicPeriodRecord,
 } from '../types';
 
 export function useTaskTrackerData() {
@@ -18,12 +21,15 @@ export function useTaskTrackerData() {
 
   const [admin, setAdmin] = useState<AdminUserPublic | null>(null);
   const [needsBootstrap, setNeedsBootstrap] = useState(false);
+  const [subjects, setSubjects] = useState<SubjectRecord[]>([]);
+  const [teachers, setTeachers] = useState<TeacherRecord[]>([]);
+  const [academicPeriods, setAcademicPeriods] = useState<AcademicPeriodRecord[]>([]);
 
   const loadAllData = useCallback(async () => {
     setLoadingData(true);
     setDataError(null);
     try {
-      const [connRes, dashRes, sessionRes] = await Promise.all([
+      const [connRes, dashRes, sessionRes, subjectRes, teacherRes, periodsRes] = await Promise.all([
         databaseRepository.getConnectionStatus().catch((err) => {
           setDataError(
             err instanceof Error ? err.message : 'Google Spreadsheet belum dikonfigurasi.'
@@ -40,7 +46,14 @@ export function useTaskTrackerData() {
           configured: false,
           admin: null,
         })),
+        databaseRepository.getSubjects().catch(() => []),
+        databaseRepository.getTeachers().catch(() => []),
+        databaseRepository.getAcademicPeriods().catch(() => []),
       ]);
+
+      setSubjects(subjectRes);
+      setTeachers(teacherRes);
+      setAcademicPeriods(periodsRes);
 
       if (connRes) setConnection(connRes);
       if (dashRes) {
@@ -65,8 +78,8 @@ export function useTaskTrackerData() {
 
   const tasksWithMetrics = useMemo<TaskWithMetrics[]>(() => {
     const activeStudents = getActiveStudents(MASTER_DATA);
-    const subjectMap = new Map(MASTER_DATA.subjects.map((s) => [s.id, s]));
-    const teacherMap = new Map(getAllInstructors(MASTER_DATA).map((t) => [t.id, t]));
+    const subjectMap = new Map(subjects.map((s) => [s.subjectId, s]));
+    const teacherMap = new Map(teachers.map((t) => [t.teacherId, t]));
     const studentIdSet = new Set(activeStudents.map((s) => s.studentId));
     const totalStudents = activeStudents.length;
 
@@ -96,7 +109,7 @@ export function useTaskTrackerData() {
         teacherName: tch ? tch.name : task.teacherId,
       };
     });
-  }, [tasks, statuses]);
+  }, [tasks, statuses, subjects, teachers]);
 
   return {
     connection,
@@ -111,6 +124,9 @@ export function useTaskTrackerData() {
     setAdmin,
     needsBootstrap,
     setNeedsBootstrap,
+    subjects,
+    teachers,
+    academicPeriods,
     loadAllData,
   };
 }

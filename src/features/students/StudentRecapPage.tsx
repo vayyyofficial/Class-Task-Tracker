@@ -198,7 +198,7 @@ export function StudentRecapPage({ tasks, statuses, onOpenTask }: StudentRecapPa
                   {studentRecap.rows.length === 0 ? (
                     <div className="p-10 text-center text-sm text-[#737373] dark:text-[#A3A3A3]">
                       {visibleTasks.length === 0
-                        ? 'Belum ada tugas yang tercatat di Google Spreadsheet.'
+                        ? 'Belum ada tugas yang tersedia.'
                         : 'Tidak ada tugas pada kategori ini.'}
                     </div>
                   ) : (

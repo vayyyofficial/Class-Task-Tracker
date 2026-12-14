@@ -22,6 +22,7 @@ interface GoogleWorkspaceSetupPageProps {
   onRefreshStatus: () => Promise<void>;
   onSuccess: (msg: string) => void;
   onError: (msg: string) => void;
+  canManage: boolean;
 }
 
 export function GoogleWorkspaceSetupPage({
@@ -30,9 +31,11 @@ export function GoogleWorkspaceSetupPage({
   onRefreshStatus,
   onSuccess,
   onError,
+  canManage,
 }: GoogleWorkspaceSetupPageProps) {
   const [testing, setTesting] = useState(false);
   const [initializing, setInitializing] = useState(false);
+  const [migrating, setMigrating] = useState(false);
 
   const stageLabel = status?.statusLabel || 'Not Configured';
   const configured = Boolean(status?.configured);
@@ -65,6 +68,19 @@ export function GoogleWorkspaceSetupPage({
     }
   };
 
+  const handleMigrateDatabase = async () => {
+    if (!window.confirm('Periksa Spreadsheet lama dan tambahkan sheet/kolom yang diperlukan. Baris lama tidak dihapus. Lanjutkan?')) return;
+    setMigrating(true);
+    try {
+      const result = await databaseRepository.migrateWorkspaceDatabase();
+      onStatusUpdated(result.status);
+      await onRefreshStatus();
+      onSuccess('Pemeriksaan dan migrasi schema selesai tanpa menghapus data lama.');
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Migrasi schema gagal.');
+    } finally { setMigrating(false); }
+  };
+
   const safeSheetUrl = safeHttpUrl(status?.spreadsheetUrl);
   const safeDriveUrl = safeHttpUrl(status?.driveFolderUrl);
 
@@ -81,6 +97,12 @@ export function GoogleWorkspaceSetupPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {canManage && (
+            <button type="button" disabled={migrating || !configured} onClick={handleMigrateDatabase}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E5] bg-white px-4 py-2 text-xs font-medium text-[#171717] hover:bg-[#F7F7F8] disabled:opacity-50 dark:border-[#333333] dark:bg-[#222222] dark:text-white">
+              <Wrench className="h-3.5 w-3.5" />{migrating ? 'Memeriksa...' : 'Migrasi Schema Aman'}
+            </button>
+          )}
           <button
             type="button"
             disabled={testing || !configured}

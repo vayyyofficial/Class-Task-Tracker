@@ -39,7 +39,7 @@ function doGet(e) {
     var action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : 'health';
     if (action === 'health') {
       return jsonResponse_(200, {
-        service: 'Class Task Tracker GAS API',
+        service: 'Kajenter Task GAS API',
         status: 'online',
         className: CTT_CONFIG.CLASS_NAME,
       });
@@ -65,7 +65,10 @@ function doPost(e) {
         return jsonResponse_(200, getWorkspaceDiagnostics_());
 
       case 'initializeDatabase':
-        return jsonResponse_(200, initializeDatabase());
+        return jsonResponse_(200, initializeDatabase(payload.masterData || {}));
+
+      case 'migrateExistingDatabase':
+        return jsonResponse_(200, migrateExistingDatabase(payload.masterData || {}));
 
       case 'getPublicDashboard': {
         var diag = getWorkspaceDiagnostics_();
@@ -179,6 +182,54 @@ function doPost(e) {
       case 'getAdminById':
         return jsonResponse_(200, findAdminByIdPublic_(String(payload.adminId || '')));
 
+      case 'getTeachers':
+        return jsonResponse_(200, listTeacherRecords_(Boolean(payload.includeInactive)));
+
+      case 'createTeacher':
+        return jsonResponse_(201, createTeacherRecord_(payload, actor));
+
+      case 'updateTeacher':
+        return jsonResponse_(200, updateTeacherRecord_(String(payload.teacherId || ''), payload.patch || {}, actor));
+
+      case 'archiveTeacher':
+        return jsonResponse_(200, archiveTeacherRecord_(String(payload.teacherId || ''), actor));
+
+      case 'getSubjects':
+        return jsonResponse_(200, listSubjectRecords_(Boolean(payload.includeInactive)));
+
+      case 'createSubject':
+        return jsonResponse_(201, createSubjectRecord_(payload, actor));
+
+      case 'updateSubject':
+        return jsonResponse_(200, updateSubjectRecord_(String(payload.subjectId || ''), payload.subject || {}, actor));
+
+      case 'archiveSubject':
+        return jsonResponse_(200, archiveSubjectRecord_(String(payload.subjectId || ''), actor));
+
+      case 'getAcademicPeriods':
+        return jsonResponse_(200, listAcademicPeriods_());
+
+      case 'getActiveAcademicPeriod':
+        return jsonResponse_(200, getActiveAcademicPeriod_());
+
+      case 'saveAcademicPeriod':
+        return jsonResponse_(payload.periodId ? 200 : 201, saveAcademicPeriod_(payload.period || {}, actor, String(payload.periodId || '')));
+
+      case 'activateAcademicPeriod':
+        return jsonResponse_(200, activateAcademicPeriod_(String(payload.periodId || ''), actor));
+
+      case 'getTimetable':
+        return jsonResponse_(200, getCurrentTimetable_());
+
+      case 'getTimetableImage':
+        return jsonResponse_(200, getTimetableImage_(String(payload.timetableId || '')));
+
+      case 'saveTimetable':
+        return jsonResponse_(201, saveTimetableRecord_(payload, actor));
+
+      case 'deleteTimetable':
+        return jsonResponse_(200, deleteCurrentTimetable_(actor));
+
       case 'getAdminForAuth':
         return jsonResponse_(200, {
           admin: findAdminForAuth_(payload.identifier),
@@ -193,8 +244,17 @@ function doPost(e) {
       case 'createAdmin':
         return jsonResponse_(201, createAdminRecord_(payload));
 
+      case 'bootstrapAdmin':
+        return jsonResponse_(201, createInitialSuperAdmin_(payload));
+
+      case 'migratePrimarySuperAdmin':
+        return jsonResponse_(200, migratePrimarySuperAdmin_(payload, actor));
+
       case 'updateAdmin':
         return jsonResponse_(200, updateAdminRecord_(String(payload.adminId || ''), payload.patch || {}, actor));
+
+      case 'deleteSecretary':
+        return jsonResponse_(200, deleteSecretaryRecord_(String(payload.adminId || ''), actor));
 
       default:
         return errorResponse_(400, 'Action tidak dikenal: ' + action);

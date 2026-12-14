@@ -4,6 +4,7 @@ import {
   BookOpen,
   CheckSquare,
   ClipboardList,
+  CalendarDays,
   Database,
   FileText,
   LayoutDashboard,
@@ -18,6 +19,8 @@ import {
   ShieldCheck,
   Sun,
   Users,
+  ContactRound,
+  GraduationCap,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -35,7 +38,11 @@ export type ActiveView =
   | 'reports'
   | 'activity-logs'
   | 'admin-accounts'
-  | 'workspace-setup';
+  | 'workspace-setup'
+  | 'teachers'
+  | 'subjects'
+  | 'timetable'
+  | 'academic-periods';
 
 interface AppLayoutProps {
   view: ActiveView;
@@ -103,7 +110,7 @@ export function AppLayout({
               type="button"
               onClick={() => onNavigate('dashboard')}
               className="flex items-center gap-2.5 text-left"
-              title="Class Task Tracker — X ICP TKJ SMK Telkom Malang"
+              title="Kajenter Task — X ICP TKJ SMK Telkom Malang"
             >
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#D71920] text-white dark:bg-[#EF4444]">
                 <CheckSquare className="h-4 w-4" />
@@ -111,7 +118,7 @@ export function AppLayout({
               {!collapsed && (
                 <div className="min-w-0">
                   <span className="block font-display text-sm font-bold tracking-tight text-[#171717] dark:text-white whitespace-nowrap">
-                    Class Task Tracker
+                    Kajenter Task
                   </span>
                   <span className="block text-[11px] font-medium text-[#737373] dark:text-[#A3A3A3] truncate">
                     {MASTER_DATA.className} · {MASTER_DATA.schoolName}
@@ -170,15 +177,22 @@ export function AppLayout({
               {!collapsed && <span className="truncate">Rekap Siswa</span>}
             </button>
 
+            <button type="button" title="List Guru" onClick={() => onNavigate('teachers')} className={navItemClass(view === 'teachers')}>
+              <ContactRound className="h-4 w-4 shrink-0" />{!collapsed && <span className="truncate">List Guru</span>}
+            </button>
+            <button type="button" title="Jadwal Pelajaran" onClick={() => onNavigate('timetable')} className={navItemClass(view === 'timetable')}>
+              <CalendarDays className="h-4 w-4 shrink-0" />{!collapsed && <span className="truncate">Jadwal Pelajaran</span>}
+            </button>
+
             {!isAdmin && !workspaceConfigured && (
               <button
                 type="button"
-                title="Google Workspace Setup"
+                title="Pengaturan Sistem"
                 onClick={() => onNavigate('workspace-setup')}
                 className={navItemClass(view === 'workspace-setup')}
               >
                 <Database className="h-4 w-4 shrink-0" />
-                {!collapsed && <span className="truncate">Google Workspace Setup</span>}
+                {!collapsed && <span className="truncate">Pengaturan Sistem</span>}
               </button>
             )}
 
@@ -211,6 +225,13 @@ export function AppLayout({
                 >
                   <FileText className="h-4 w-4 shrink-0" />
                   {!collapsed && <span className="truncate">Laporan</span>}
+                </button>
+
+                <button type="button" title="Mata Pelajaran" onClick={() => onNavigate('subjects')} className={navItemClass(view === 'subjects')}>
+                  <BookOpen className="h-4 w-4 shrink-0" />{!collapsed && <span className="truncate">Mata Pelajaran</span>}
+                </button>
+                <button type="button" title="Pengaturan Akademik" onClick={() => onNavigate('academic-periods')} className={navItemClass(view === 'academic-periods')}>
+                  <GraduationCap className="h-4 w-4 shrink-0" />{!collapsed && <span className="truncate">Pengaturan Akademik</span>}
                 </button>
 
                 {!isSuperAdmin && (
@@ -249,12 +270,12 @@ export function AppLayout({
 
                     <button
                       type="button"
-                      title="Google Workspace Setup"
+                      title="Pengaturan Sistem"
                       onClick={() => onNavigate('workspace-setup')}
                       className={navItemClass(view === 'workspace-setup')}
                     >
                       <Database className="h-4 w-4 shrink-0" />
-                      {!collapsed && <span className="truncate">Google Workspace Setup</span>}
+                      {!collapsed && <span className="truncate">Pengaturan Sistem</span>}
                     </button>
                   </>
                 )}
@@ -460,7 +481,7 @@ export function AppLayout({
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Navigasi Mobile"
-        className="fixed right-0 bottom-0 left-0 z-40 border-t border-[#E5E5E5] bg-white/95 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom,0px))] shadow-[0_-4px_20px_-6px_rgba(0,0,0,0.08)] backdrop-blur-md lg:hidden dark:border-[#2E2E2E] dark:bg-[#171717]/95 dark:shadow-[0_-4px_20px_-6px_rgba(0,0,0,0.45)]"
+        className="fixed right-0 bottom-0 left-0 z-40 border-t border-[#E5E5E5] bg-white/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] shadow-[0_-4px_20px_-6px_rgba(0,0,0,0.08)] backdrop-blur-md lg:hidden dark:border-[#2E2E2E] dark:bg-[#171717]/95 dark:shadow-[0_-4px_20px_-6px_rgba(0,0,0,0.45)]"
       >
         <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
           <button

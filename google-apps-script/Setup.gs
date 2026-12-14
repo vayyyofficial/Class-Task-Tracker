@@ -3,7 +3,7 @@
  * Idempotent: Aman dijalankan berulang kali tanpa menghapus atau menimpa data yang sudah ada.
  */
 
-function initializeDatabase() {
+function initializeDatabase(seedData) {
   var ss = null;
   var ssId = getSpreadsheetId_();
   var createdNewSpreadsheet = false;
@@ -13,7 +13,7 @@ function initializeDatabase() {
     try {
       ss = SpreadsheetApp.openById(ssId);
     } catch (_err) {
-      ss = null;
+      throw new Error('SPREADSHEET_ID sudah diatur tetapi tidak dapat dibuka. Inisialisasi dihentikan agar tidak membuat Spreadsheet baru. Periksa izin dan Script Properties.');
     }
   }
 
@@ -24,13 +24,18 @@ function initializeDatabase() {
     createdNewSpreadsheet = true;
   }
 
-  // 2. Pastikan 5 sheet resmi tersedia dengan header kolom jika masih kosong
+  // Pastikan sheet lama dan tambahan tersedia tanpa menghapus atau menimpa baris lama.
   var requiredSheets = [
     CTT_CONFIG.SHEETS.TASKS,
     CTT_CONFIG.SHEETS.TASK_STATUS,
     CTT_CONFIG.SHEETS.ACTIVITY_LOGS,
     CTT_CONFIG.SHEETS.ADMINS,
     CTT_CONFIG.SHEETS.SETTINGS,
+    CTT_CONFIG.SHEETS.TEACHERS,
+    CTT_CONFIG.SHEETS.SUBJECTS,
+    CTT_CONFIG.SHEETS.TEACHER_SUBJECTS,
+    CTT_CONFIG.SHEETS.TIMETABLE,
+    CTT_CONFIG.SHEETS.ACADEMIC_PERIODS,
   ];
 
   var sheetSummary = {};
@@ -45,12 +50,7 @@ function initializeDatabase() {
       createdSheet = true;
     }
 
-    var headers = CTT_CONFIG.HEADERS[name];
-    if (sheet.getLastRow() === 0) {
-      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-      sheet.setFrozenRows(1);
-      sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
-    }
+    ensureSheetHeaderColumns_(sheet, CTT_CONFIG.HEADERS[name]);
 
     sheetSummary[name] = {
       exists: true,
@@ -59,7 +59,7 @@ function initializeDatabase() {
     };
   }
 
-  // Hapus default Sheet1 jika masih kosong dan bukan bagian dari 5 sheet utama
+  // Hapus default Sheet1 hanya ketika tidak ada data dan tidak ada sheet kustom lain.
   var defaultSheet = ss.getSheetByName('Sheet1');
   if (defaultSheet && ss.getSheets().length > requiredSheets.length && defaultSheet.getLastRow() === 0) {
     ss.deleteSheet(defaultSheet);
@@ -81,6 +81,7 @@ function initializeDatabase() {
 
   // 4. Pastikan default Settings tersedia (hanya tambah key yang belum ada)
   ensureDefaultSettings_(driveInfo, ssId);
+  seedDynamicMasterData_(seedData || {});
 
   return {
     initialized: true,
@@ -93,6 +94,95 @@ function initializeDatabase() {
     sheets: sheetSummary,
     checkedAt: nowIso_(),
   };
+}
+
+function ensureSheetHeaderColumns_(sheet, expectedHeaders) {
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, expectedHeaders.length).setValues([expectedHeaders]);
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, expectedHeaders.length).setFontWeight('bold');
+    return;
+  }
+  var actual = sheet.getRange(1, 1, 1, Math.max(1, sheet.getLastColumn())).getValues()[0]
+    .map(function (value) { return String(value || '').trim(); });
+  var seen = {};
+  actual.forEach(function (header) {
+    if (!header) return;
+    if (seen[header]) throw new Error('Header duplikat pada sheet ' + sheet.getName() + ': ' + header + '. Migrasi dihentikan.');
+    seen[header] = true;
+  });
+  var missing = expectedHeaders.filter(function (header) { return actual.indexOf(header) < 0; });
+  if (missing.length) {
+    sheet.getRange(1, actual.length + 1, 1, missing.length).setValues([missing]);
+  }
+}
+
+function migrateExistingDatabase(seedData) {
+  return withScriptLock_(function () {
+  var ssId = getSpreadsheetId_();
+  if (!ssId) throw new Error('Migrasi dihentikan: SPREADSHEET_ID belum diatur. Tidak ada Spreadsheet baru yang dibuat.');
+  var ss;
+  try {
+    ss = SpreadsheetApp.openById(ssId);
+  } catch (_err) {
+    throw new Error('Migrasi dihentikan: Spreadsheet yang sudah dikonfigurasi tidak dapat dibuka. Tidak ada ID atau data yang diubah.');
+  }
+  var sheetSummary = {};
+  var names = Object.keys(CTT_CONFIG.HEADERS);
+  for (var i = 0; i < names.length; i++) {
+    var sheetName = names[i];
+    var sheet = ss.getSheetByName(sheetName);
+    var created = false;
+    if (!sheet) {
+      sheet = ss.insertSheet(sheetName);
+      created = true;
+    }
+    ensureSheetHeaderColumns_(sheet, CTT_CONFIG.HEADERS[sheetName]);
+    sheetSummary[sheetName] = { exists: true, created: created, rowCount: Math.max(0, sheet.getLastRow() - 1) };
+  }
+  seedDynamicMasterData_(seedData || {});
+  return { initialized: true, createdNewSpreadsheet: false, spreadsheetName: ss.getName(), sheets: sheetSummary, checkedAt: nowIso_() };
+  });
+}
+
+function seedDynamicMasterData_(seedData) {
+  var now = nowIso_();
+  var teachers = Array.isArray(seedData.teachers) ? seedData.teachers : [];
+  var subjects = Array.isArray(seedData.subjects) ? seedData.subjects : [];
+  var links = Array.isArray(seedData.teacherSubjects) ? seedData.teacherSubjects : [];
+
+  var teachersSheet = getSheetOrThrow_(CTT_CONFIG.SHEETS.TEACHERS);
+  if (teachersSheet.getLastRow() <= 1 && teachers.length) {
+    teachersSheet.getRange(2, 1, teachers.length, CTT_CONFIG.HEADERS.Teachers.length).setValues(
+      teachers.map(function (teacher) {
+        return [teacher.teacherId, teacher.name, '', teacher.isPersonal !== false, true, now, now];
+      })
+    );
+  }
+
+  var subjectsSheet = getSheetOrThrow_(CTT_CONFIG.SHEETS.SUBJECTS);
+  if (subjectsSheet.getLastRow() <= 1 && subjects.length) {
+    subjectsSheet.getRange(2, 1, subjects.length, CTT_CONFIG.HEADERS.Subjects.length).setValues(
+      subjects.map(function (subject) {
+        return [subject.subjectId, subject.code, subject.name, true, now, now];
+      })
+    );
+  }
+
+  var linksSheet = getSheetOrThrow_(CTT_CONFIG.SHEETS.TEACHER_SUBJECTS);
+  if (linksSheet.getLastRow() <= 1 && links.length) {
+    linksSheet.getRange(2, 1, links.length, CTT_CONFIG.HEADERS.TeacherSubjects.length).setValues(
+      links.map(function (link) { return [link.subjectId, link.teacherId, now]; })
+    );
+  }
+
+  var periodsSheet = getSheetOrThrow_(CTT_CONFIG.SHEETS.ACADEMIC_PERIODS);
+  if (periodsSheet.getLastRow() <= 1) {
+    periodsSheet.appendRow([
+      'PER-2026-GASAL', '2026/2027', 'Gasal', '', '', 'Semester Gasal 2026/2027',
+      'Active', '', now, now, 'SYSTEM',
+    ]);
+  }
 }
 
 function ensureDefaultSettings_(driveInfo, ssId) {
@@ -136,6 +226,11 @@ function getWorkspaceDiagnostics_() {
     activityLogsCount: 0,
     adminsCount: 0,
     settingsCount: 0,
+    teachersCount: 0,
+    subjectsCount: 0,
+    teacherSubjectsCount: 0,
+    timetableCount: 0,
+    academicPeriodsCount: 0,
   };
 
   if (ssId) {
@@ -145,7 +240,7 @@ function getWorkspaceDiagnostics_() {
       spreadsheetUrl = ss.getUrl();
       spreadsheetName = ss.getName();
 
-      var names = ['Tasks', 'TaskStatus', 'ActivityLogs', 'Admins', 'Settings'];
+      var names = Object.keys(CTT_CONFIG.HEADERS);
       for (var i = 0; i < names.length; i++) {
         var sh = ss.getSheetByName(names[i]);
         var count = sh ? Math.max(0, sh.getLastRow() - 1) : 0;
@@ -155,6 +250,11 @@ function getWorkspaceDiagnostics_() {
         if (names[i] === 'ActivityLogs') stats.activityLogsCount = count;
         if (names[i] === 'Admins') stats.adminsCount = count;
         if (names[i] === 'Settings') stats.settingsCount = count;
+        if (names[i] === 'Teachers') stats.teachersCount = count;
+        if (names[i] === 'Subjects') stats.subjectsCount = count;
+        if (names[i] === 'TeacherSubjects') stats.teacherSubjectsCount = count;
+        if (names[i] === 'Timetable') stats.timetableCount = count;
+        if (names[i] === 'AcademicPeriods') stats.academicPeriodsCount = count;
       }
     } catch (_err) {
       spreadsheetConnected = false;
@@ -180,6 +280,10 @@ function getWorkspaceDiagnostics_() {
     Boolean(sheetsStatus.ActivityLogs) &&
     Boolean(sheetsStatus.Admins) &&
     Boolean(sheetsStatus.Settings);
+  allSheetsReady = allSheetsReady &&
+    Boolean(sheetsStatus.Teachers) && Boolean(sheetsStatus.Subjects) &&
+    Boolean(sheetsStatus.TeacherSubjects) && Boolean(sheetsStatus.Timetable) &&
+    Boolean(sheetsStatus.AcademicPeriods);
 
   return {
     configured: secretConfigured && Boolean(ssId),

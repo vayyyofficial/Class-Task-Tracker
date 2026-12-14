@@ -21,9 +21,8 @@ export function AdminLoginPage({
   onBackPublic,
 }: AdminLoginPageProps) {
   const [identifier, setIdentifier] = useState('');
-  const [email, setEmail] = useState('');
-  const [username, setUsername] = useState('');
-  const [fullName, setFullName] = useState('');
+  const [username] = useState('kajenter.35');
+  const [fullName] = useState('Kajenter');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -36,7 +35,7 @@ export function AdminLoginPage({
     try {
       if (needsBootstrap) {
         const createdAdmin = await databaseRepository.bootstrapFirstSuperAdmin({
-          email,
+          email: '',
           username,
           fullName,
           password,
@@ -101,7 +100,7 @@ export function AdminLoginPage({
               className="inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-3 py-1.5 font-medium text-white transition-colors hover:bg-amber-800 dark:bg-amber-600 dark:hover:bg-amber-700"
             >
               <Database className="h-3.5 w-3.5" />
-              Buka Google Workspace Setup
+              Buka Pengaturan Sistem
             </button>
           </div>
         )}
@@ -116,33 +115,15 @@ export function AdminLoginPage({
           {needsBootstrap ? (
             <>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-[#171717] dark:text-white">
-                  Email Super Admin
-                </label>
-                <input
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@smktelkom-mlg.sch.id"
-                  className="w-full rounded-lg border border-[#E5E5E5] bg-white px-3.5 py-2.5 text-sm text-[#171717] outline-none focus:border-[#D71920] focus:ring-2 focus:ring-[#D71920]/20 dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-white dark:focus:border-[#EF4444]"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-[#171717] dark:text-white">
+                  <label className="mb-1.5 block text-xs font-medium text-[#171717] dark:text-white">
                   Username
                 </label>
                 <input
                   type="text"
-                  required
-                  minLength={3}
                   autoComplete="username"
                   value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="superadmin"
-                  className="w-full rounded-lg border border-[#E5E5E5] bg-white px-3.5 py-2.5 text-sm text-[#171717] outline-none focus:border-[#D71920] focus:ring-2 focus:ring-[#D71920]/20 dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-white dark:focus:border-[#EF4444]"
+                  readOnly
+                  className="w-full rounded-lg border border-[#E5E5E5] bg-[#F7F7F8] px-3.5 py-2.5 text-sm text-[#171717] outline-none dark:border-[#333333] dark:bg-[#111111] dark:text-white"
                 />
               </div>
 
@@ -152,12 +133,9 @@ export function AdminLoginPage({
                 </label>
                 <input
                   type="text"
-                  required
-                  minLength={2}
                   value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Nama pengelola kelas"
-                  className="w-full rounded-lg border border-[#E5E5E5] bg-white px-3.5 py-2.5 text-sm text-[#171717] outline-none focus:border-[#D71920] focus:ring-2 focus:ring-[#D71920]/20 dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-white dark:focus:border-[#EF4444]"
+                  readOnly
+                  className="w-full rounded-lg border border-[#E5E5E5] bg-[#F7F7F8] px-3.5 py-2.5 text-sm text-[#171717] outline-none dark:border-[#333333] dark:bg-[#111111] dark:text-white"
                 />
               </div>
             </>

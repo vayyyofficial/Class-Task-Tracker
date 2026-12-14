@@ -12,6 +12,8 @@ import { AdminLoginPage } from '../features/authentication/AdminLoginPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { ReportsPage } from '../features/reports/ReportsPage';
 import { StudentRecapPage } from '../features/students/StudentRecapPage';
+import { TeachersPage } from '../features/teachers/TeachersPage';
+import { AcademicPeriodsPage, SubjectsPage, TimetablePage } from '../features/workspace/WorkspacePages';
 import { TaskDetailPage } from '../features/tasks/TaskDetailPage';
 import { TaskFormModal } from '../features/tasks/TaskFormModal';
 import { TasksPage } from '../features/tasks/TasksPage';
@@ -32,6 +34,47 @@ interface PendingConfirmState {
   action: () => Promise<void>;
 }
 
+function FirstLoginPasswordChange({ onChanged }: { onChanged: () => void }) {
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError('');
+    setSaving(true);
+    try {
+      await databaseRepository.changeOwnPassword({ currentPassword, newPassword });
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Password belum dapat diperbarui.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-neutral-50 p-5 dark:bg-neutral-950">
+      <form onSubmit={submit} className="w-full max-w-md space-y-4 rounded-2xl border border-neutral-200 bg-white p-6 shadow-xl dark:border-neutral-800 dark:bg-neutral-900">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-widest text-red-600">Kajenter Task</p>
+          <h1 className="mt-2 text-xl font-semibold text-neutral-900 dark:text-white">Perbarui password awal</h1>
+          <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-300">Untuk keamanan akun, buat password baru sebelum melanjutkan.</p>
+        </div>
+        <label className="block text-sm font-medium text-neutral-800 dark:text-neutral-100">Password saat ini
+          <input autoComplete="current-password" type="password" required value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} className="mt-1 w-full rounded-lg border border-neutral-300 bg-transparent px-3 py-2 dark:border-neutral-700" />
+        </label>
+        <label className="block text-sm font-medium text-neutral-800 dark:text-neutral-100">Password baru (minimal 8 karakter)
+          <input autoComplete="new-password" type="password" required minLength={8} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className="mt-1 w-full rounded-lg border border-neutral-300 bg-transparent px-3 py-2 dark:border-neutral-700" />
+        </label>
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        <button disabled={saving} className="w-full rounded-lg bg-red-600 px-4 py-2.5 font-medium text-white disabled:opacity-60">{saving ? 'Menyimpan…' : 'Ganti password dan lanjutkan'}</button>
+      </form>
+    </main>
+  );
+}
+
 export default function App() {
   const prefersReducedMotion = useReducedMotion();
   const { darkMode, toggleDarkMode } = useTheme();
@@ -50,6 +93,7 @@ export default function App() {
     needsBootstrap,
     setNeedsBootstrap,
     loadAllData,
+    academicPeriods,
   } = useTaskTrackerData();
 
   const initialRoute = useMemo(() => parseRouteFromLocation(), []);
@@ -58,6 +102,17 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
+  const [selectedPeriodId, setSelectedPeriodId] = useState('');
+
+  useEffect(() => {
+    if (!selectedPeriodId && academicPeriods.length) {
+      setSelectedPeriodId(academicPeriods.find((period) => period.status === 'Active')?.periodId || 'ALL');
+    }
+  }, [academicPeriods, selectedPeriodId]);
+
+  const filteredTasks = useMemo(() => selectedPeriodId === 'ALL'
+    ? tasksWithMetrics
+    : tasksWithMetrics.filter((task) => task.periodId === selectedPeriodId), [tasksWithMetrics, selectedPeriodId]);
 
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<TaskRecord | null>(null);
@@ -117,6 +172,8 @@ export default function App() {
         view === 'activity-logs' ||
         view === 'admin-accounts' ||
         view === 'workspace-setup'
+        || view === 'subjects'
+        || view === 'academic-periods'
       ) {
         navigateTo('dashboard', null, true);
       }
@@ -310,7 +367,9 @@ export default function App() {
       (view === 'admin-tasks' ||
         view === 'reports' ||
         view === 'activity-logs' ||
-        view === 'admin-accounts')
+        view === 'admin-accounts' ||
+        view === 'subjects' ||
+        view === 'academic-periods')
     ) {
       return 'admin-login';
     }
@@ -322,6 +381,13 @@ export default function App() {
     }
     return view;
   }, [view, isAdmin, isSuperAdmin, canAccessWorkspaceSetup]);
+
+  if (admin?.mustChangePassword) {
+    return <FirstLoginPasswordChange onChanged={() => {
+      setAdmin({ ...admin, mustChangePassword: false });
+      void loadAllData();
+    }} />;
+  }
 
   return (
     <>
@@ -343,6 +409,15 @@ export default function App() {
         onRefreshData={loadAllData}
         onLogout={handleLogout}
       >
+        {['dashboard', 'tasks', 'admin-tasks', 'student-recap', 'reports'].includes(effectiveView) && academicPeriods.length > 0 && (
+          <label className="mb-5 flex max-w-md items-center gap-3 text-sm font-medium">
+            Periode
+            <select className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900" value={selectedPeriodId} onChange={(event) => setSelectedPeriodId(event.target.value)}>
+              <option value="ALL">Semua periode</option>
+              {academicPeriods.map((period) => <option key={period.periodId} value={period.periodId}>{period.name}{period.status === 'Active' ? ' (Aktif)' : ''}</option>)}
+            </select>
+          </label>
+        )}
         {dataError && isConnected && (
           <div className="mb-6 rounded-xl border border-[#D71920]/40 bg-[#D71920]/5 p-4 text-xs text-[#B5121B] dark:border-[#EF4444]/40 dark:bg-[#EF4444]/10 dark:text-[#EF4444]">
             {dataError}
@@ -373,7 +448,7 @@ export default function App() {
             >
               {effectiveView === 'dashboard' && (
                 <DashboardPage
-                  tasks={tasksWithMetrics}
+                  tasks={filteredTasks}
                   connected={isConnected}
                   configured={isConfigured}
                   isAdmin={isAdmin}
@@ -391,7 +466,7 @@ export default function App() {
 
               {effectiveView === 'tasks' && (
                 <TasksPage
-                  tasks={tasksWithMetrics}
+                  tasks={filteredTasks}
                   adminMode={false}
                   connected={isConnected}
                   onOpenTask={handleOpenTask}
@@ -405,7 +480,7 @@ export default function App() {
 
               {effectiveView === 'admin-tasks' && isAdmin && (
                 <TasksPage
-                  tasks={tasksWithMetrics}
+                  tasks={filteredTasks}
                   adminMode={true}
                   connected={isConnected}
                   onOpenTask={handleOpenTask}
@@ -445,15 +520,28 @@ export default function App() {
 
               {effectiveView === 'student-recap' && (
                 <StudentRecapPage
-                  tasks={tasksWithMetrics}
+                  tasks={filteredTasks}
                   statuses={statuses}
                   onOpenTask={handleOpenTask}
                 />
               )}
 
+              {effectiveView === 'teachers' && (
+                <TeachersPage isAdmin={isAdmin} onSuccess={(msg) => pushToast('success', msg)} onError={(msg) => pushToast('error', msg)} />
+              )}
+              {effectiveView === 'subjects' && isAdmin && (
+                <SubjectsPage isAdmin={isAdmin} onSuccess={(msg) => pushToast('success', msg)} onError={(msg) => pushToast('error', msg)} />
+              )}
+              {effectiveView === 'timetable' && (
+                <TimetablePage isAdmin={isAdmin} onSuccess={(msg) => pushToast('success', msg)} onError={(msg) => pushToast('error', msg)} />
+              )}
+              {effectiveView === 'academic-periods' && isAdmin && (
+                <AcademicPeriodsPage isAdmin={isAdmin} onSuccess={(msg) => pushToast('success', msg)} onError={(msg) => pushToast('error', msg)} />
+              )}
+
               {effectiveView === 'reports' && isAdmin && admin && (
                 <ReportsPage
-                  tasks={tasksWithMetrics}
+                  tasks={filteredTasks}
                   statuses={statuses}
                   connected={isConnected}
                   actor={admin}
@@ -480,6 +568,7 @@ export default function App() {
               {effectiveView === 'workspace-setup' && canAccessWorkspaceSetup && (
                 <GoogleWorkspaceSetupPage
                   status={connection}
+                  canManage={isSuperAdmin}
                   onStatusUpdated={(nextStatus) => setConnection(nextStatus)}
                   onRefreshStatus={loadAllData}
                   onSuccess={(msg) => pushToast('success', msg)}

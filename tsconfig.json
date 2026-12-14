@@ -24,5 +24,19 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "exclude": ["dist"]
+  "exclude": [
+    "dist",
+    "server/**",
+    "supabase/**",
+    "src/App.tsx",
+    "src/pages/**",
+    "src/lib/**",
+    "src/components/AvatarUpload.tsx",
+    "src/components/TaskFormModal.tsx",
+    "src/services/authService.ts",
+    "src/services/activityLogService.ts",
+    "src/services/connectionService.ts",
+    "src/services/storageService.ts",
+    "src/services/taskService.ts"
+  ]
 }

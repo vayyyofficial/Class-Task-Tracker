@@ -41,7 +41,7 @@ Google Apps Script Web App (google-apps-script/)
 │   ├── routes/                  # Route public, auth, admin, setup, health
 │   ├── services/                # gasClient.ts & authService.ts (scrypt + HMAC)
 │   └── app.ts                   # Express app factory (dipakai server.ts & Netlify)
-├── database/                    # Definisi skema resmi 5 sheet Google Spreadsheet
+├── database/                    # Definisi skema resmi 10 sheet Google Spreadsheet
 │   ├── schema/                  # TypeScript schema & sheets.schema.json
 │   ├── spreadsheet-structure.json
 │   └── README.md
@@ -57,9 +57,12 @@ Google Apps Script Web App (google-apps-script/)
 │   ├── AuthService.gs
 │   ├── Config.gs
 │   ├── DriveService.gs
-│   ├── Setup.gs                 # Berisi initializeDatabase() idempotent
+│   ├── Setup.gs                 # Inisialisasi awal & migrasi schema aman
 │   ├── SpreadsheetService.gs
 │   ├── TaskService.gs
+│   ├── MasterDataService.gs
+│   ├── AcademicService.gs
+│   └── TimetableService.gs
 │   └── appsscript.json
 ├── netlify/functions/api.ts     # Adapter Netlify Functions (serverless-http)
 ├── public/                      # Aset statis publik & favicon.svg
@@ -105,6 +108,7 @@ Google Apps Script Web App (google-apps-script/)
    ```bash
    npm run lint
    npm run build
+   npm run build:gas
    ```
 
 ---
@@ -113,6 +117,7 @@ Google Apps Script Web App (google-apps-script/)
 
 - Panduan handoff untuk Antigravity: `docs/ANTIGRAVITY_HANDOFF.md`
 - Panduan setup Google Spreadsheet & Apps Script: `docs/GOOGLE_SETUP.md`
+- Panduan update GAS production: `docs/GOOGLE_APPS_SCRIPT_FINAL_SETUP.md`
 - Arsitektur teknis & keamanan: `docs/ARCHITECTURE.md`
-- Skema database 5 sheet: `docs/DATABASE_GUIDE.md`
+- Skema database 10 sheet: `docs/DATABASE_SCHEMA.md`
 - Panduan deploy ke GitHub & Netlify: `docs/DEPLOYMENT_GUIDE.md`

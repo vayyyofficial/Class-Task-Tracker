@@ -11,6 +11,9 @@ const ORDERED_FILES = [
   'ActivityLogService.gs',
   'AuthService.gs',
   'TaskService.gs',
+  'MasterDataService.gs',
+  'AcademicService.gs',
+  'TimetableService.gs',
   'Setup.gs',
   'Api.gs',
 ];
@@ -20,7 +23,7 @@ const header = `/**
  * CLASS TASK TRACKER — X ICP TKJ SMK TELKOM MALANG
  * BUNDLED GOOGLE APPS SCRIPT (SINGLE FILE)
  * ============================================================================
- * File ini digenerate otomatis dari 8 file modular di folder google-apps-script/
+ * File ini digenerate otomatis dari 11 file modular di folder google-apps-script/
  * menggunakan perintah: npm run build:gas
  *
  * CARA PAKAI:
