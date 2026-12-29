@@ -1,16 +1,22 @@
-import { useEffect, useState } from 'react';
-import { BookOpen, Calendar, CalendarClock } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BookOpen, Calendar, CalendarClock, Clock, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import {
+  Skeleton,
   SkeletonGrid,
-  SkeletonImage,
   SkeletonList,
   SkeletonSchedule,
   SkeletonSection,
 } from '../../components/ui/Skeleton';
 import { databaseRepository } from '../../services/database';
-import type { AcademicPeriodRecord, SubjectRecord, TeacherRecord, TimetableRecord } from '../../types';
+import type {
+  AcademicPeriodRecord,
+  SubjectRecord,
+  TeacherRecord,
+  TimetableDay,
+  TimetableEntryRecord,
+} from '../../types';
 
 interface PageProps {
   isAdmin: boolean;
@@ -347,135 +353,530 @@ export function AcademicPeriodsPage({ isAdmin, onSuccess, onError }: PageProps) 
   );
 }
 
+const TIMETABLE_DAYS: readonly TimetableDay[] = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+function getTodayIndonesianDay(): TimetableDay | null {
+  try {
+    const weekday = new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      weekday: 'long',
+    }).format(new Date());
+    const normalized = weekday.charAt(0).toUpperCase() + weekday.slice(1).toLowerCase();
+    return TIMETABLE_DAYS.includes(normalized as TimetableDay) ? (normalized as TimetableDay) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function TimetablePage({ isAdmin, onSuccess, onError }: PageProps) {
-  const [record, setRecord] = useState<TimetableRecord | null>(null);
+  const [entries, setEntries] = useState<TimetableEntryRecord[]>([]);
+  const [subjects, setSubjects] = useState<SubjectRecord[]>([]);
+  const [teachers, setTeachers] = useState<TeacherRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [imageLoaded, setImageLoaded] = useState(false);
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [mastersLoading, setMastersLoading] = useState(isAdmin);
+  const [mastersError, setMastersError] = useState<string | null>(null);
 
-  const load = async () => {
-    setLoading(true);
-    setError(null);
-    setImageLoaded(false);
-    try {
-      setRecord(await databaseRepository.getTimetable());
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Gagal memuat jadwal pelajaran.';
-      setError(msg);
-      onError(msg);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [day, setDay] = useState<TimetableDay>('Senin');
+  const [startTime, setStartTime] = useState('07:00');
+  const [endTime, setEndTime] = useState('08:30');
+  const [subjectId, setSubjectId] = useState('');
+  const [teacherId, setTeacherId] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const isMountedRef = useRef(true);
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
 
   useEffect(() => {
-    void load();
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
   }, []);
 
+  const loadEntries = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const list = await databaseRepository.getTimetableEntries();
+      if (isMountedRef.current) setEntries(list);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Gagal memuat jadwal pelajaran.';
+      if (isMountedRef.current) setError(msg);
+      onErrorRef.current(msg);
+    } finally {
+      if (isMountedRef.current) setLoading(false);
+    }
+  }, []);
+
+  const loadMasters = useCallback(async () => {
+    if (!isAdmin) return;
+    setMastersLoading(true);
+    setMastersError(null);
+    try {
+      const [subList, tchList] = await Promise.all([
+        databaseRepository.getSubjects(false),
+        databaseRepository.getTeachers(false),
+      ]);
+      if (!isMountedRef.current) return;
+      setSubjects(subList.filter((s) => s.isActive));
+      setTeachers(tchList.filter((t) => t.isActive));
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Gagal memuat master guru & mata pelajaran.';
+      if (isMountedRef.current) setMastersError(msg);
+    } finally {
+      if (isMountedRef.current) setMastersLoading(false);
+    }
+  }, [isAdmin]);
+
   useEffect(() => {
-    if (!file) {
-      setPreview('');
+    void loadEntries();
+  }, [loadEntries]);
+
+  useEffect(() => {
+    void loadMasters();
+  }, [loadMasters]);
+
+  const todayName = useMemo(() => getTodayIndonesianDay(), []);
+
+  const groupedByDay = useMemo(() => {
+    const map = new Map<TimetableDay, TimetableEntryRecord[]>();
+    for (const d of TIMETABLE_DAYS) map.set(d, []);
+    for (const entry of entries) {
+      const list = map.get(entry.day);
+      if (list) list.push(entry);
+    }
+    return TIMETABLE_DAYS.map((d) => ({
+      day: d,
+      items: (map.get(d) || []).sort((a, b) => a.startTime.localeCompare(b.startTime)),
+    })).filter((g) => g.items.length > 0);
+  }, [entries]);
+
+  const openCreateForm = () => {
+    setEditingId(null);
+    setDay(todayName || 'Senin');
+    setStartTime('07:00');
+    setEndTime('08:30');
+    setSubjectId(subjects[0]?.subjectId || '');
+    setTeacherId(teachers[0]?.teacherId || '');
+    setFormError(null);
+    setFormOpen(true);
+  };
+
+  const openEditForm = (entry: TimetableEntryRecord) => {
+    setEditingId(entry.entryId);
+    setDay(entry.day);
+    setStartTime(entry.startTime);
+    setEndTime(entry.endTime);
+    setSubjectId(entry.subjectId);
+    setTeacherId(entry.teacherId);
+    setFormError(null);
+    setFormOpen(true);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+
+    if (!startTime || !endTime) {
+      setFormError('Jam mulai dan jam selesai wajib diisi.');
       return;
     }
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+    if (startTime >= endTime) {
+      setFormError('Jam mulai harus lebih awal daripada jam selesai.');
+      return;
+    }
+    if (!subjectId || !subjects.some((s) => s.subjectId === subjectId)) {
+      setFormError('Pilih mata pelajaran dari daftar master.');
+      return;
+    }
+    if (!teacherId || !teachers.some((t) => t.teacherId === teacherId)) {
+      setFormError('Pilih guru pengajar dari daftar master.');
+      return;
+    }
 
-  const save = async () => {
-    if (!file) return;
+    const conflict = entries.find(
+      (item) =>
+        item.entryId !== editingId &&
+        item.day === day &&
+        startTime < item.endTime &&
+        endTime > item.startTime
+    );
+    if (conflict) {
+      setFormError(
+        `Jadwal bentrok pada hari ${day} dengan ${conflict.subjectName} (${conflict.startTime}–${conflict.endTime}).`
+      );
+      return;
+    }
+
     setSaving(true);
     try {
-      const next = await databaseRepository.uploadTimetable(file);
-      setRecord(next);
-      setFile(null);
-      await load();
-      onSuccess('Jadwal berhasil diunggah.');
+      await databaseRepository.saveTimetableEntry({
+        entryId: editingId || undefined,
+        day,
+        startTime,
+        endTime,
+        subjectId,
+        teacherId,
+      });
+      await loadEntries();
+      setFormOpen(false);
+      setEditingId(null);
+      onSuccess(editingId ? 'Jadwal pelajaran berhasil diperbarui.' : 'Jadwal pelajaran berhasil ditambahkan.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Upload jadwal gagal.');
+      const msg = err instanceof Error ? err.message : 'Gagal menyimpan jadwal pelajaran.';
+      setFormError(msg);
+      onError(msg);
     } finally {
       setSaving(false);
     }
   };
 
-  const remove = async () => {
-    if (!window.confirm('Hapus jadwal aktif?')) return;
+  const handleDelete = async (entry: TimetableEntryRecord) => {
+    if (!window.confirm(`Hapus jadwal ${entry.day} ${entry.startTime}–${entry.endTime} (${entry.subjectName})?`)) {
+      return;
+    }
+    setDeletingId(entry.entryId);
     try {
-      await databaseRepository.deleteTimetable();
-      setRecord(null);
-      onSuccess('Jadwal dihapus.');
+      await databaseRepository.deleteTimetableEntry(entry.entryId);
+      setEntries((prev) => prev.filter((item) => item.entryId !== entry.entryId));
+      onSuccess('Jadwal pelajaran berhasil dihapus.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Gagal menghapus jadwal.');
+      onError(err instanceof Error ? err.message : 'Gagal menghapus jadwal pelajaran.');
+    } finally {
+      setDeletingId(null);
     }
   };
 
   return (
-    <section className="space-y-5">
-      <header>
-        <h1 className="text-2xl font-bold">Jadwal Pelajaran</h1>
-        <p className="mt-1 text-sm text-neutral-500">Jadwal terbaru untuk X ICP TKJ.</p>
+    <section className="space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[#171717] dark:text-white">
+            Jadwal Pelajaran
+          </h1>
+          <p className="mt-1 text-sm text-[#737373] dark:text-[#A3A3A3]">
+            Jadwal pelajaran resmi X ICP TKJ disusun berdasarkan hari dan jam belajar.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void loadEntries()}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E5] bg-white px-3.5 py-2 text-xs font-medium text-[#171717] hover:bg-[#F7F7F8] disabled:opacity-50 dark:border-[#333333] dark:bg-[#222222] dark:text-white dark:hover:bg-[#333333]"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Muat Ulang
+          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={openCreateForm}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#D71920] px-4 py-2 text-xs font-medium text-white hover:bg-[#B5121B] dark:bg-[#EF4444] dark:hover:bg-[#B91C1C]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Tambah Jadwal
+            </button>
+          )}
+        </div>
       </header>
 
-      {isAdmin && (
-        <div className={panel}>
-          <label className="block text-sm font-medium">
-            Unggah jadwal (PNG, JPG, JPEG, WebP · maks. 5 MB)
-            <input
-              className={`${field} mt-2`}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={(e) => setFile(e.target.files?.[0] || null)}
-            />
-          </label>
-          {preview && <img className="max-h-96 w-full rounded-lg object-contain" src={preview} alt="Pratinjau jadwal" />}
-          <div className="flex gap-2">
-            {file && (
-              <button className={button} disabled={saving} onClick={save}>
-                {saving ? 'Mengunggah…' : record ? 'Ganti Jadwal' : 'Simpan Jadwal'}
-              </button>
-            )}
-            {record && (
-              <button className="rounded-lg border px-4 py-2 text-sm dark:border-neutral-700" onClick={remove}>
-                Hapus Jadwal
-              </button>
-            )}
+      {isAdmin && formOpen && (
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-4 rounded-xl border border-[#E5E5E5] bg-white p-5 shadow-xs dark:border-[#333333] dark:bg-[#222222]"
+        >
+          <div className="flex items-center justify-between border-b border-[#E5E5E5] pb-3 dark:border-[#333333]">
+            <h2 className="font-display text-base font-semibold text-[#171717] dark:text-white">
+              {editingId ? 'Edit Entri Jadwal' : 'Tambah Jadwal Pelajaran'}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setFormOpen(false)}
+              className="rounded-lg p-1.5 text-[#737373] hover:bg-[#F7F7F8] dark:text-[#A3A3A3] dark:hover:bg-[#1B1B1B]"
+              aria-label="Tutup form jadwal"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
-        </div>
+
+          {formError && (
+            <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-[#D71920] dark:border-red-900/60 dark:bg-red-950/40 dark:text-[#EF4444]">
+              {formError}
+            </div>
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <label className="block text-xs font-medium text-[#171717] dark:text-white">
+              Hari
+              <select
+                value={day}
+                onChange={(e) => setDay(e.target.value as TimetableDay)}
+                className="mt-1.5 w-full rounded-lg border border-[#E5E5E5] bg-white px-3 py-2 text-sm text-[#171717] outline-none focus:border-[#D71920] dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-white dark:focus:border-[#EF4444]"
+              >
+                {TIMETABLE_DAYS.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block text-xs font-medium text-[#171717] dark:text-white">
+              Jam Mulai
+              <input
+                type="time"
+                required
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+                className="mt-1.5 w-full rounded-lg border border-[#E5E5E5] bg-white px-3 py-2 text-sm text-[#171717] outline-none focus:border-[#D71920] dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-white dark:focus:border-[#EF4444]"
+              />
+            </label>
+
+            <label className="block text-xs font-medium text-[#171717] dark:text-white">
+              Jam Selesai
+              <input
+                type="time"
+                required
+                value={endTime}
+                onChange={(e) => setEndTime(e.target.value)}
+                className="mt-1.5 w-full rounded-lg border border-[#E5E5E5] bg-white px-3 py-2 text-sm text-[#171717] outline-none focus:border-[#D71920] dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-white dark:focus:border-[#EF4444]"
+              />
+            </label>
+          </div>
+
+          {mastersLoading ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Skeleton className="h-10 w-full rounded-lg" />
+              <Skeleton className="h-10 w-full rounded-lg" />
+            </div>
+          ) : mastersError ? (
+            <ErrorState message={mastersError} onRetry={() => void loadMasters()} />
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block text-xs font-medium text-[#171717] dark:text-white">
+                Mata Pelajaran
+                {subjects.length === 0 ? (
+                  <p className="mt-1.5 rounded-lg border border-dashed border-[#E5E5E5] px-3 py-2 text-xs text-[#737373] dark:border-[#333333] dark:text-[#A3A3A3]">
+                    Master mata pelajaran belum tersedia.
+                  </p>
+                ) : (
+                  <select
+                    required
+                    value={subjectId}
+                    onChange={(e) => setSubjectId(e.target.value)}
+                    className="mt-1.5 w-full rounded-lg border border-[#E5E5E5] bg-white px-3 py-2 text-sm text-[#171717] outline-none focus:border-[#D71920] dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-white dark:focus:border-[#EF4444]"
+                  >
+                    <option value="">-- Pilih Mata Pelajaran --</option>
+                    {subjects.map((s) => (
+                      <option key={s.subjectId} value={s.subjectId}>
+                        {s.code} — {s.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </label>
+
+              <label className="block text-xs font-medium text-[#171717] dark:text-white">
+                Guru Pengajar
+                {teachers.length === 0 ? (
+                  <p className="mt-1.5 rounded-lg border border-dashed border-[#E5E5E5] px-3 py-2 text-xs text-[#737373] dark:border-[#333333] dark:text-[#A3A3A3]">
+                    Master guru belum tersedia.
+                  </p>
+                ) : (
+                  <select
+                    required
+                    value={teacherId}
+                    onChange={(e) => setTeacherId(e.target.value)}
+                    className="mt-1.5 w-full rounded-lg border border-[#E5E5E5] bg-white px-3 py-2 text-sm text-[#171717] outline-none focus:border-[#D71920] dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-white dark:focus:border-[#EF4444]"
+                  >
+                    <option value="">-- Pilih Guru Pengajar --</option>
+                    {teachers.map((t) => (
+                      <option key={t.teacherId} value={t.teacherId}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </label>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setFormOpen(false)}
+              className="rounded-lg border border-[#E5E5E5] bg-white px-4 py-2 text-xs font-medium text-[#171717] hover:bg-[#F7F7F8] dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-white dark:hover:bg-[#333333]"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={saving || mastersLoading || subjects.length === 0 || teachers.length === 0}
+              className="rounded-lg bg-[#D71920] px-4 py-2 text-xs font-medium text-white hover:bg-[#B5121B] disabled:opacity-50 dark:bg-[#EF4444] dark:hover:bg-[#B91C1C]"
+            >
+              {saving ? 'Menyimpan...' : editingId ? 'Simpan Perubahan' : 'Simpan Jadwal'}
+            </button>
+          </div>
+        </form>
       )}
 
-      {loading && !record ? (
+      {loading && entries.length === 0 ? (
         <SkeletonSection label="Memuat jadwal pelajaran...">
-          <SkeletonSchedule rows={4} />
+          <SkeletonSchedule rows={5} />
         </SkeletonSection>
-      ) : error && !record ? (
-        <ErrorState message={error} onRetry={load} />
-      ) : record ? (
-        <div className={panel}>
-          <p className="text-sm text-neutral-500">
-            Diunggah {new Date(record.uploadedAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })}
-          </p>
-          {!imageLoaded && <SkeletonImage aspectClass="aspect-[16/9] max-h-96" />}
-          <a href={record.imageUrl} target="_blank" rel="noreferrer" aria-label="Perbesar jadwal">
-            <img
-              className={`mx-auto max-h-[75vh] cursor-zoom-in rounded-lg object-contain transition-opacity duration-200 ${
-                imageLoaded ? 'opacity-100' : 'hidden opacity-0'
-              }`}
-              src={record.imageUrl}
-              alt={`Jadwal ${record.fileName}`}
-              onLoad={() => setImageLoaded(true)}
-              onError={() => setImageLoaded(true)}
-            />
-          </a>
-        </div>
-      ) : (
+      ) : error && entries.length === 0 ? (
+        <ErrorState message={error} onRetry={() => void loadEntries()} />
+      ) : entries.length === 0 ? (
         <EmptyState
           icon={<CalendarClock className="h-5 w-5" />}
-          title="Jadwal belum diunggah"
-          description="Jadwal pelajaran kelas akan tampil di sini setelah diunggah oleh pengelola."
+          title="Belum Ada Jadwal Pelajaran"
+          description="Jadwal pelajaran kelas akan tampil di sini setelah ditambahkan oleh pengelola."
+          action={
+            isAdmin ? (
+              <button
+                type="button"
+                onClick={openCreateForm}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#D71920] px-4 py-2 text-xs font-medium text-white hover:bg-[#B5121B] dark:bg-[#EF4444] dark:hover:bg-[#B91C1C]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Tambah Jadwal Pertama
+              </button>
+            ) : undefined
+          }
         />
+      ) : (
+        <div className="space-y-4">
+          {groupedByDay.map((group) => {
+            const isToday = group.day === todayName;
+            return (
+              <div
+                key={group.day}
+                className={`overflow-hidden rounded-xl border bg-white dark:bg-[#222222] ${
+                  isToday
+                    ? 'border-[#D71920]/40 dark:border-[#EF4444]/40'
+                    : 'border-[#E5E5E5] dark:border-[#333333]'
+                }`}
+              >
+                <div className="flex items-center justify-between border-b border-[#E5E5E5] bg-[#F7F7F8] px-5 py-3 dark:border-[#333333] dark:bg-[#1B1B1B]">
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-display text-sm font-bold text-[#171717] dark:text-white">
+                      {group.day}
+                    </h2>
+                    {isToday && (
+                      <span className="rounded-full bg-[#D71920]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#D71920] dark:bg-[#EF4444]/15 dark:text-[#EF4444]">
+                        Hari Ini
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-xs text-[#737373] dark:text-[#A3A3A3]">
+                    {group.items.length} sesi
+                  </span>
+                </div>
+
+                {/* Mobile Vertical Cards */}
+                <div className="divide-y divide-[#E5E5E5]/70 sm:hidden dark:divide-[#333333]">
+                  {group.items.map((item) => (
+                    <div key={item.entryId} className="space-y-2 p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-md bg-[#F7F7F8] px-2 py-1 font-mono text-xs font-semibold tabular-nums text-[#171717] dark:bg-[#1B1B1B] dark:text-white">
+                          <Clock className="h-3 w-3 text-[#D71920] dark:text-[#EF4444]" />
+                          {item.startTime} – {item.endTime}
+                        </span>
+                        {isAdmin && (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditForm(item)}
+                              aria-label="Edit jadwal"
+                              className="rounded-lg border border-[#E5E5E5] p-1.5 text-[#737373] hover:text-[#171717] dark:border-[#333333] dark:text-[#A3A3A3] dark:hover:text-white"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={deletingId === item.entryId}
+                              onClick={() => void handleDelete(item)}
+                              aria-label="Hapus jadwal"
+                              className="rounded-lg border border-[#E5E5E5] p-1.5 text-[#D71920] disabled:opacity-50 dark:border-[#333333] dark:text-[#EF4444]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                      <p className="font-display text-sm font-semibold text-[#171717] dark:text-white">
+                        {item.subjectName}
+                      </p>
+                      <p className="text-xs text-[#737373] dark:text-[#A3A3A3]">
+                        {item.teacherName}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Structured Table */}
+                <div className="hidden overflow-x-auto sm:block">
+                  <table className="w-full text-left text-sm">
+                    <thead className="border-b border-[#E5E5E5]/70 text-xs font-medium text-[#737373] dark:border-[#333333] dark:text-[#A3A3A3]">
+                      <tr>
+                        <th className="w-36 px-5 py-2.5">Jam</th>
+                        <th className="px-4 py-2.5">Mata Pelajaran</th>
+                        <th className="px-4 py-2.5">Guru Pengajar</th>
+                        {isAdmin && <th className="w-24 px-5 py-2.5 text-right">Aksi</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E5E5E5]/70 dark:divide-[#333333]">
+                      {group.items.map((item) => (
+                        <tr key={item.entryId} className="hover:bg-[#F7F7F8] dark:hover:bg-[#1B1B1B]">
+                          <td className="px-5 py-3 font-mono text-xs font-semibold tabular-nums text-[#171717] dark:text-white whitespace-nowrap">
+                            {item.startTime} – {item.endTime}
+                          </td>
+                          <td className="px-4 py-3 font-medium text-[#171717] dark:text-white">
+                            {item.subjectName}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-[#737373] dark:text-[#A3A3A3]">
+                            {item.teacherName}
+                          </td>
+                          {isAdmin && (
+                            <td className="px-5 py-3 text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditForm(item)}
+                                  title="Edit Jadwal"
+                                  className="rounded-lg border border-[#E5E5E5] bg-white p-1.5 text-[#737373] hover:text-[#D71920] dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-[#A3A3A3] dark:hover:text-[#EF4444]"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={deletingId === item.entryId}
+                                  onClick={() => void handleDelete(item)}
+                                  title="Hapus Jadwal"
+                                  className="rounded-lg border border-[#E5E5E5] bg-white p-1.5 text-[#737373] hover:text-[#D71920] disabled:opacity-50 dark:border-[#333333] dark:bg-[#1B1B1B] dark:text-[#A3A3A3] dark:hover:text-[#EF4444]"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
     </section>
   );

@@ -120,3 +120,10 @@ publicRouter.get('/public/timetable/image/:timetableId', async (req, res, next) 
     res.send(buffer);
   } catch (err) { next(err); }
 });
+
+publicRouter.get('/public/timetable-entries', async (_req, res, next) => {
+  try {
+    const entries = await callGasAction('getTimetableEntries');
+    res.json({ ok: true, data: entries });
+  } catch (err) { next(err); }
+});

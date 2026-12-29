@@ -147,29 +147,32 @@ export function SkeletonProfile({ className = '' }: BaseProps) {
   );
 }
 
-export function SkeletonSchedule({ rows = 4, className = '' }: BaseProps & { rows?: number }) {
+export function SkeletonSchedule({ rows = 5, className = '' }: BaseProps & { rows?: number }) {
   return (
-    <div
-      aria-hidden="true"
-      className={`space-y-4 rounded-xl border border-[#E5E5E5] bg-white p-5 dark:border-[#333333] dark:bg-[#222222] ${className}`}
-    >
-      <div className="flex items-center justify-between">
-        <Skeleton className="h-4 w-40" />
-        <Skeleton className="h-4 w-24" />
-      </div>
-      <div className="space-y-2.5">
-        {Array.from({ length: rows }).map((_, idx) => (
-          <div
-            key={idx}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E5E5E5]/70 p-3 dark:border-[#333333]"
-          >
-            <Skeleton className="h-4 w-24" />
-            <Skeleton className="h-4 w-44" />
-            <Skeleton className="h-3.5 w-32" />
+    <div aria-hidden="true" className={`space-y-4 ${className}`}>
+      {[0, 1].map((dayIdx) => (
+        <div
+          key={dayIdx}
+          className="overflow-hidden rounded-xl border border-[#E5E5E5] bg-white dark:border-[#333333] dark:bg-[#222222]"
+        >
+          <div className="flex items-center justify-between border-b border-[#E5E5E5] bg-[#F7F7F8] px-5 py-3 dark:border-[#333333] dark:bg-[#1B1B1B]">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-4 w-16 rounded-full" />
           </div>
-        ))}
-      </div>
-      <SkeletonImage aspectClass="aspect-[16/9] max-h-80" />
+          <div className="divide-y divide-[#E5E5E5]/70 dark:divide-[#333333]">
+            {Array.from({ length: dayIdx === 0 ? rows : Math.max(2, rows - 2) }).map((_, idx) => (
+              <div
+                key={idx}
+                className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
+              >
+                <Skeleton className="h-4 w-24 font-mono" />
+                <Skeleton className="h-4 w-52 max-w-full flex-1" />
+                <Skeleton className="h-3.5 w-36" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

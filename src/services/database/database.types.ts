@@ -17,6 +17,8 @@ import type {
   TeacherRecord,
   SubjectRecord,
   AcademicPeriodRecord,
+  TimetableDay,
+  TimetableEntryRecord,
   TimetableRecord,
 } from '../../types';
 
@@ -72,6 +74,16 @@ export interface TaskTrackerRepository {
   getTimetable(): Promise<TimetableRecord | null>;
   uploadTimetable(file: File): Promise<TimetableRecord>;
   deleteTimetable(): Promise<void>;
+  getTimetableEntries(): Promise<TimetableEntryRecord[]>;
+  saveTimetableEntry(input: {
+    entryId?: string;
+    day: TimetableDay;
+    startTime: string;
+    endTime: string;
+    subjectId: string;
+    teacherId: string;
+  }): Promise<TimetableEntryRecord>;
+  deleteTimetableEntry(entryId: string): Promise<void>;
   getPublicDashboard(): Promise<DashboardFetchResult>;
   getTasks(): Promise<{ tasks: TaskRecord[]; statuses: TaskStatusRecord[] }>;
   getTaskDetail(taskId: string): Promise<{ task: TaskRecord; statuses: TaskStatusRecord[] }>;

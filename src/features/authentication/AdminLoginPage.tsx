@@ -81,7 +81,7 @@ export function AdminLoginPage({
             </h1>
             <p className="text-xs text-[#737373] dark:text-[#A3A3A3]">
               {needsBootstrap
-                ? 'Daftarkan akun Super Admin pertama pada sheet Admins Google Spreadsheet.'
+                ? 'Daftarkan akun Super Admin pertama untuk mulai mengelola tugas kelas.'
                 : 'Masuk sebagai Super Admin atau Sekretaris Kelas.'}
             </p>
           </div>
@@ -186,7 +186,7 @@ export function AdminLoginPage({
         </form>
 
         <p className="mt-4 text-center text-xs text-[#737373] dark:text-[#A3A3A3]">
-          Sesi pengelola diverifikasi oleh Backend API dengan password hash scrypt di Google Spreadsheet.
+          Akses khusus pengelola kelas X ICP TKJ SMK Telkom Malang.
         </p>
       </div>
     </div>

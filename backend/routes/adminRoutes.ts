@@ -136,6 +136,64 @@ adminRouter.delete('/admin/timetable', async (req: AuthedRequest, res, next) => 
   } catch (err) { next(err); }
 });
 
+const VALID_TIMETABLE_DAYS = new Set(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']);
+
+function validateTimetableEntryBody(body: Record<string, unknown>) {
+  const day = String(body.day || '').trim();
+  const startTime = String(body.startTime || '').trim();
+  const endTime = String(body.endTime || '').trim();
+  const subjectId = String(body.subjectId || '').trim();
+  const teacherId = String(body.teacherId || '').trim();
+
+  if (!VALID_TIMETABLE_DAYS.has(day)) throw new Error('Hari jadwal tidak valid.');
+  if (!/^\d{2}:\d{2}$/.test(startTime) || !/^\d{2}:\d{2}$/.test(endTime)) {
+    throw new Error('Jam mulai dan jam selesai wajib berformat HH:mm.');
+  }
+  if (startTime >= endTime) throw new Error('Jam mulai harus lebih awal daripada jam selesai.');
+  if (!subjectId) throw new Error('Mata pelajaran wajib dipilih.');
+  if (!teacherId) throw new Error('Guru pengajar wajib dipilih.');
+
+  return { day, startTime, endTime, subjectId, teacherId };
+}
+
+adminRouter.post('/admin/timetable-entries', async (req: AuthedRequest, res, next) => {
+  try {
+    const payload = validateTimetableEntryBody((req.body || {}) as Record<string, unknown>);
+    const saved = await callGasAction('saveTimetableEntry', payload, {
+      adminId: req.admin!.adminId,
+      fullName: req.admin!.fullName,
+    });
+    res.status(201).json({ ok: true, data: saved });
+  } catch (err) { next(err); }
+});
+
+adminRouter.patch('/admin/timetable-entries/:entryId', async (req: AuthedRequest, res, next) => {
+  try {
+    const entryId = String(req.params.entryId || '').trim();
+    if (!entryId) { res.status(400).json({ ok: false, error: 'ID jadwal wajib diisi.' }); return; }
+    const payload = validateTimetableEntryBody((req.body || {}) as Record<string, unknown>);
+    const saved = await callGasAction(
+      'saveTimetableEntry',
+      { entryId, ...payload },
+      { adminId: req.admin!.adminId, fullName: req.admin!.fullName }
+    );
+    res.json({ ok: true, data: saved });
+  } catch (err) { next(err); }
+});
+
+adminRouter.delete('/admin/timetable-entries/:entryId', async (req: AuthedRequest, res, next) => {
+  try {
+    const entryId = String(req.params.entryId || '').trim();
+    if (!entryId) { res.status(400).json({ ok: false, error: 'ID jadwal wajib diisi.' }); return; }
+    const result = await callGasAction(
+      'deleteTimetableEntry',
+      { entryId },
+      { adminId: req.admin!.adminId, fullName: req.admin!.fullName }
+    );
+    res.json({ ok: true, data: result });
+  } catch (err) { next(err); }
+});
+
 adminRouter.post('/admin/migrate-primary-super-admin', requireSuperAdmin, async (req: AuthedRequest, res, next) => {
   try {
     const actor = req.admin!;

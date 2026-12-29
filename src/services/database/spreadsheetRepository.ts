@@ -15,6 +15,8 @@ import type {
   TeacherRecord,
   SubjectRecord,
   AcademicPeriodRecord,
+  TimetableDay,
+  TimetableEntryRecord,
   TimetableRecord,
 } from '../../types';
 import {
@@ -118,6 +120,36 @@ export const spreadsheetRepository: TaskTrackerRepository = {
 
   async deleteTimetable() {
     await apiRequest('/api/admin/timetable', { method: 'DELETE' });
+  },
+
+  async getTimetableEntries(): Promise<TimetableEntryRecord[]> {
+    return apiRequest<TimetableEntryRecord[]>('/api/public/timetable-entries');
+  },
+
+  async saveTimetableEntry(input: {
+    entryId?: string;
+    day: TimetableDay;
+    startTime: string;
+    endTime: string;
+    subjectId: string;
+    teacherId: string;
+  }): Promise<TimetableEntryRecord> {
+    const { entryId, ...body } = input;
+    return entryId
+      ? apiRequest<TimetableEntryRecord>(`/api/admin/timetable-entries/${encodeURIComponent(entryId)}`, {
+          method: 'PATCH',
+          body,
+        })
+      : apiRequest<TimetableEntryRecord>('/api/admin/timetable-entries', {
+          method: 'POST',
+          body,
+        });
+  },
+
+  async deleteTimetableEntry(entryId: string): Promise<void> {
+    await apiRequest(`/api/admin/timetable-entries/${encodeURIComponent(entryId)}`, {
+      method: 'DELETE',
+    });
   },
 
   async getPublicDashboard(): Promise<DashboardFetchResult> {

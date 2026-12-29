@@ -61,6 +61,22 @@ export interface TimetableRecord {
   imageUrl: string;
 }
 
+export type TimetableDay = 'Senin' | 'Selasa' | 'Rabu' | 'Kamis' | 'Jumat' | 'Sabtu';
+
+export interface TimetableEntryRecord {
+  entryId: string;
+  day: TimetableDay;
+  startTime: string;
+  endTime: string;
+  subjectId: string;
+  subjectName: string;
+  teacherId: string;
+  teacherName: string;
+  createdAt: string;
+  updatedAt: string;
+  updatedBy: string;
+}
+
 export interface TaskStatusRecord {
   taskId: string;
   studentId: string;

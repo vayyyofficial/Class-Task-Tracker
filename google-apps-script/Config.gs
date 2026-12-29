@@ -26,6 +26,7 @@ var CTT_CONFIG = {
     SUBJECTS: 'Subjects',
     TEACHER_SUBJECTS: 'TeacherSubjects',
     TIMETABLE: 'Timetable',
+    TIMETABLE_ENTRIES: 'TimetableEntries',
     ACADEMIC_PERIODS: 'AcademicPeriods',
   },
   PROP_KEYS: {
@@ -97,6 +98,7 @@ var CTT_CONFIG = {
     Subjects: ['subjectId', 'code', 'name', 'isActive', 'createdAt', 'updatedAt'],
     TeacherSubjects: ['subjectId', 'teacherId', 'createdAt'],
     Timetable: ['timetableId', 'fileId', 'fileName', 'mimeType', 'uploadedBy', 'uploadedAt', 'isActive'],
+    TimetableEntries: ['entryId', 'day', 'startTime', 'endTime', 'subjectId', 'subjectName', 'teacherId', 'teacherName', 'isActive', 'createdAt', 'updatedAt', 'updatedBy'],
     AcademicPeriods: ['periodId', 'academicYear', 'semester', 'startDate', 'endDate', 'name', 'status', 'notes', 'createdAt', 'updatedAt', 'updatedBy'],
   },
 };

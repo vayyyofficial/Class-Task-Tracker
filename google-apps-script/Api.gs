@@ -230,6 +230,15 @@ function doPost(e) {
       case 'deleteTimetable':
         return jsonResponse_(200, deleteCurrentTimetable_(actor));
 
+      case 'getTimetableEntries':
+        return jsonResponse_(200, getTimetableEntries_());
+
+      case 'saveTimetableEntry':
+        return jsonResponse_(payload.entryId ? 200 : 201, saveTimetableEntry_(payload, actor));
+
+      case 'deleteTimetableEntry':
+        return jsonResponse_(200, deleteTimetableEntry_(String(payload.entryId || ''), actor));
+
       case 'getAdminForAuth':
         return jsonResponse_(200, {
           admin: findAdminForAuth_(payload.identifier),
