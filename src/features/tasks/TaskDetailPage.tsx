@@ -13,6 +13,16 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { ErrorState } from '../../components/ui/ErrorState';
+import {
+  Skeleton,
+  SkeletonImage,
+  SkeletonSection,
+  SkeletonTable,
+  SkeletonText,
+  SkeletonTitle,
+} from '../../components/ui/Skeleton';
 import { MASTER_DATA, getActiveStudents } from '../../config/masterData';
 import type { PdfExportResult, TaskRecord, TaskStatusRecord, TaskWithMetrics } from '../../types';
 import {
@@ -26,6 +36,9 @@ interface TaskDetailPageProps {
   task: TaskWithMetrics | null;
   statuses: TaskStatusRecord[];
   isAdmin: boolean;
+  loading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   onBack: () => void;
   onToggleStudent: (studentId: string, nextStatus: 'Completed' | 'Pending') => Promise<void>;
   onBulkComplete: () => void;
@@ -41,6 +54,9 @@ export function TaskDetailPage({
   task,
   statuses,
   isAdmin,
+  loading = false,
+  error = null,
+  onRetry,
   onBack,
   onToggleStudent,
   onBulkComplete,
@@ -66,6 +82,11 @@ export function TaskDetailPage({
     };
   }, []);
   const [lastPdfResult, setLastPdfResult] = useState<PdfExportResult | null>(null);
+  const [attachmentLoaded, setAttachmentLoaded] = useState(false);
+
+  useEffect(() => {
+    setAttachmentLoaded(false);
+  }, [task?.taskId, task?.attachmentUrl]);
 
   const activeStudents = useMemo(() => getActiveStudents(MASTER_DATA), []);
 
@@ -105,20 +126,46 @@ export function TaskDetailPage({
   }, [task, activeStudents, statuses, search, statusFilter, sortBy]);
 
   if (!task) {
+    if (loading) {
+      return (
+        <SkeletonSection label="Memuat detail tugas..." className="space-y-6">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <div className="rounded-xl border border-[#E5E5E5] bg-white p-6 lg:col-span-2 dark:border-[#333333] dark:bg-[#222222]">
+              <Skeleton className="h-3.5 w-44" />
+              <SkeletonTitle className="mt-3 h-7 w-72 max-w-full" />
+              <SkeletonText lines={3} className="mt-4" />
+            </div>
+            <div className="rounded-xl border border-[#E5E5E5] bg-white p-6 dark:border-[#333333] dark:bg-[#222222]">
+              <Skeleton className="h-4 w-36" />
+              <Skeleton className="mt-4 h-2.5 w-full rounded-full" />
+              <Skeleton className="mt-5 h-12 w-full" />
+            </div>
+          </div>
+          <SkeletonTable rows={6} cols={5} />
+        </SkeletonSection>
+      );
+    }
+
+    if (error) {
+      return <ErrorState message={error} onRetry={onRetry} />;
+    }
+
     return (
-      <div className="rounded-xl border border-[#E5E5E5] bg-white p-10 text-center dark:border-[#333333] dark:bg-[#222222]">
-        <p className="text-sm font-medium text-[#171717] dark:text-white">
-          Tugas tidak ditemukan.
-        </p>
-        <button
-          type="button"
-          onClick={onBack}
-          className="mt-4 inline-flex items-center gap-2 rounded-lg border border-[#E5E5E5] px-4 py-2 text-sm font-medium text-[#171717] hover:bg-[#F7F7F8] dark:border-[#333333] dark:text-white dark:hover:bg-[#1B1B1B]"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Kembali
-        </button>
-      </div>
+      <EmptyState
+        icon={<FileText className="h-5 w-5" />}
+        title="Tugas tidak ditemukan"
+        description="Tugas mungkin telah dihapus atau tautan tidak valid."
+        action={
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-2 rounded-lg border border-[#E5E5E5] px-4 py-2 text-sm font-medium text-[#171717] hover:bg-[#F7F7F8] dark:border-[#333333] dark:text-white dark:hover:bg-[#1B1B1B]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Kembali
+          </button>
+        }
+      />
     );
   }
 
@@ -272,10 +319,15 @@ export function TaskDetailPage({
 
           {safeAttachment && isImageUrl(safeAttachment) && (
             <div className="mt-4 overflow-hidden rounded-lg border border-[#E5E5E5] bg-[#F7F7F8] p-2 dark:border-[#333333] dark:bg-[#1B1B1B]">
+              {!attachmentLoaded && <SkeletonImage aspectClass="h-48" />}
               <img
                 src={safeAttachment}
                 alt={task.attachmentName || task.title}
-                className="max-h-64 w-full rounded object-contain"
+                onLoad={() => setAttachmentLoaded(true)}
+                onError={() => setAttachmentLoaded(true)}
+                className={`max-h-64 w-full rounded object-contain transition-opacity duration-200 ${
+                  attachmentLoaded ? 'opacity-100' : 'hidden opacity-0'
+                }`}
               />
             </div>
           )}

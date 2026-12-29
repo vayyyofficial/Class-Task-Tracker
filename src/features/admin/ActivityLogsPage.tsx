@@ -1,5 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
-import { RefreshCw, Search } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Activity, RefreshCw, Search } from 'lucide-react';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { SkeletonSection, SkeletonTable } from '../../components/ui/Skeleton';
 import { databaseRepository } from '../../services/database';
 import type { ActivityLogRecord } from '../../types';
 import { formatShortDateTime } from '../../utils/format';
@@ -11,24 +14,39 @@ interface ActivityLogsPageProps {
 export function ActivityLogsPage({ onError }: ActivityLogsPageProps) {
   const [logs, setLogs] = useState<ActivityLogRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [actionFilter, setActionFilter] = useState('ALL');
 
-  const fetchLogs = async () => {
-    setLoading(true);
-    try {
-      const data = await databaseRepository.getActivityLogs(250);
-      setLogs(data);
-    } catch (err) {
-      onError(err instanceof Error ? err.message : 'Gagal memuat Activity Log.');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const isMountedRef = useRef(true);
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
 
   useEffect(() => {
-    fetchLogs();
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
   }, []);
+
+  const fetchLogs = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await databaseRepository.getActivityLogs(250);
+      if (isMountedRef.current) setLogs(data);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal memuat Activity Log.';
+      if (isMountedRef.current) setError(msg);
+      onErrorRef.current(msg);
+    } finally {
+      if (isMountedRef.current) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchLogs();
+  }, [fetchLogs]);
 
   const actionTypes = useMemo(
     () => Array.from(new Set(logs.map((l) => l.action).filter(Boolean))),
@@ -101,14 +119,20 @@ export function ActivityLogsPage({ onError }: ActivityLogsPageProps) {
       </div>
 
       <div className="overflow-hidden rounded-xl border border-[#E5E5E5] bg-white dark:border-[#333333] dark:bg-[#222222]">
-        {loading ? (
-          <div className="p-10 text-center text-sm text-[#737373] dark:text-[#A3A3A3]">
-            Memuat riwayat aktivitas dari Google Spreadsheet...
+        {loading && logs.length === 0 ? (
+          <SkeletonSection label="Memuat riwayat aktivitas..." className="p-2">
+            <SkeletonTable rows={6} cols={4} className="border-0" />
+          </SkeletonSection>
+        ) : error && logs.length === 0 ? (
+          <div className="p-4">
+            <ErrorState message={error} onRetry={fetchLogs} />
           </div>
         ) : filtered.length === 0 ? (
-          <div className="p-10 text-center text-sm text-[#737373] dark:text-[#A3A3A3]">
-            Belum ada riwayat aktivitas yang tercatat.
-          </div>
+          <EmptyState
+            icon={<Activity className="h-5 w-5" />}
+            title="Belum ada riwayat aktivitas"
+            description="Aktivitas admin dan perubahan tugas akan tercatat secara otomatis di sini."
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">

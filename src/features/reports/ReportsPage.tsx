@@ -26,6 +26,7 @@ import {
   safeHttpUrl,
 } from '../../utils/format';
 import { generateAllTasksPdfBlob, generateSingleTaskPdfBlob } from '../../utils/pdfGenerator';
+import { SkeletonList, SkeletonSection } from '../../components/ui/Skeleton';
 
 interface ReportsPageProps {
   tasks: TaskWithMetrics[];
@@ -209,7 +210,11 @@ export function ReportsPage({
       </div>
 
       {/* Arsip PDF di Google Drive */}
-      {!loadingHistory && pdfHistory.length > 0 && (
+      {loadingHistory && pdfHistory.length === 0 ? (
+        <SkeletonSection label="Memuat arsip laporan PDF...">
+          <SkeletonList rows={3} />
+        </SkeletonSection>
+      ) : pdfHistory.length > 0 && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-5 dark:border-emerald-900/60 dark:bg-emerald-950/25">
           <h2 className="font-display text-sm font-semibold text-[#171717] dark:text-white">
             Arsip Laporan PDF & Backup

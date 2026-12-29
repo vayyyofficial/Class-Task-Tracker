@@ -3,6 +3,13 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { ToastContainer } from '../components/common/ToastContainer';
 import { AppLayout, type ActiveView } from '../components/layout/AppLayout';
+import {
+  Skeleton,
+  SkeletonList,
+  SkeletonSection,
+  SkeletonText,
+  SkeletonTitle,
+} from '../components/ui/Skeleton';
 import { getActiveStudents, MASTER_DATA } from '../config/masterData';
 import { ActivityLogsPage } from '../features/admin/ActivityLogsPage';
 import { AdminAccountsPage } from '../features/admin/AdminAccountsPage';
@@ -425,18 +432,26 @@ export default function App() {
         )}
 
         {loadingData && tasks.length === 0 && !connection ? (
-          <div className="space-y-4">
-            <div className="h-36 animate-pulse rounded-2xl border border-[#E5E5E5] bg-white dark:border-[#333333] dark:bg-[#222222]" />
+          <SkeletonSection label="Memuat data Class Task Tracker..." className="space-y-6">
+            <div className="rounded-2xl border border-[#E5E5E5] bg-white p-6 sm:p-8 dark:border-[#333333] dark:bg-[#222222]">
+              <Skeleton className="h-3.5 w-48" />
+              <SkeletonTitle className="mt-3 h-7 w-72 max-w-full" />
+              <SkeletonText lines={2} className="mt-3 max-w-xl" />
+            </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {[1, 2, 3, 4].map((n) => (
                 <div
                   key={n}
-                  className="h-28 animate-pulse rounded-xl border border-[#E5E5E5] bg-white dark:border-[#333333] dark:bg-[#222222]"
-                />
+                  className="rounded-xl border border-[#E5E5E5] bg-white p-5 dark:border-[#333333] dark:bg-[#222222]"
+                >
+                  <Skeleton className="h-3.5 w-24" />
+                  <Skeleton className="mt-3 h-7 w-16" />
+                  <Skeleton className="mt-2 h-3 w-32" />
+                </div>
               ))}
             </div>
-            <div className="h-64 animate-pulse rounded-xl border border-[#E5E5E5] bg-white dark:border-[#333333] dark:bg-[#222222]" />
-          </div>
+            <SkeletonList rows={4} />
+          </SkeletonSection>
         ) : (
           <AnimatePresence mode="wait">
             <motion.div
@@ -469,6 +484,9 @@ export default function App() {
                   tasks={filteredTasks}
                   adminMode={false}
                   connected={isConnected}
+                  loading={loadingData && tasks.length === 0}
+                  error={dataError}
+                  onRetry={loadAllData}
                   onOpenTask={handleOpenTask}
                   onCreateTask={() => {}}
                   onEditTask={() => {}}
@@ -483,6 +501,9 @@ export default function App() {
                   tasks={filteredTasks}
                   adminMode={true}
                   connected={isConnected}
+                  loading={loadingData && tasks.length === 0}
+                  error={dataError}
+                  onRetry={loadAllData}
                   onOpenTask={handleOpenTask}
                   onCreateTask={() => {
                     setEditingTask(null);
@@ -503,6 +524,9 @@ export default function App() {
                   task={selectedTask}
                   statuses={statuses}
                   isAdmin={isAdmin}
+                  loading={loadingData && tasks.length === 0}
+                  error={dataError}
+                  onRetry={loadAllData}
                   onBack={() => navigateTo(isAdmin ? 'admin-tasks' : 'tasks')}
                   onToggleStudent={handleToggleStudentStatus}
                   onBulkComplete={handleBulkComplete}
@@ -522,6 +546,9 @@ export default function App() {
                 <StudentRecapPage
                   tasks={filteredTasks}
                   statuses={statuses}
+                  loading={loadingData && tasks.length === 0}
+                  error={dataError}
+                  onRetry={loadAllData}
                   onOpenTask={handleOpenTask}
                 />
               )}

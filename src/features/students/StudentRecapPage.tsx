@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Search, UserCheck } from 'lucide-react';
+import { BookOpen, Search, UserCheck } from 'lucide-react';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { SkeletonList, SkeletonSection } from '../../components/ui/Skeleton';
 import { MASTER_DATA, getActiveStudents } from '../../config/masterData';
 import type { TaskStatusRecord, TaskWithMetrics } from '../../types';
 import { formatDateId, getDeadlineInfo } from '../../utils/format';
@@ -7,10 +10,20 @@ import { formatDateId, getDeadlineInfo } from '../../utils/format';
 interface StudentRecapPageProps {
   tasks: TaskWithMetrics[];
   statuses: TaskStatusRecord[];
+  loading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   onOpenTask: (taskId: string) => void;
 }
 
-export function StudentRecapPage({ tasks, statuses, onOpenTask }: StudentRecapPageProps) {
+export function StudentRecapPage({
+  tasks,
+  statuses,
+  loading = false,
+  error = null,
+  onRetry,
+  onOpenTask,
+}: StudentRecapPageProps) {
   const activeStudents = useMemo(() => getActiveStudents(MASTER_DATA), []);
   const [studentSearch, setStudentSearch] = useState('');
   const [selectedStudentId, setSelectedStudentId] = useState<string>(
@@ -195,12 +208,28 @@ export function StudentRecapPage({ tasks, statuses, onOpenTask }: StudentRecapPa
                     </div>
                   </div>
 
-                  {studentRecap.rows.length === 0 ? (
-                    <div className="p-10 text-center text-sm text-[#737373] dark:text-[#A3A3A3]">
-                      {visibleTasks.length === 0
-                        ? 'Belum ada tugas yang tersedia.'
-                        : 'Tidak ada tugas pada kategori ini.'}
+                  {loading ? (
+                    <SkeletonSection label="Memuat rekap tugas siswa..." className="p-2">
+                      <SkeletonList rows={4} className="border-0" />
+                    </SkeletonSection>
+                  ) : error && tasks.length === 0 ? (
+                    <div className="p-4">
+                      <ErrorState message={error} onRetry={onRetry} />
                     </div>
+                  ) : studentRecap.rows.length === 0 ? (
+                    <EmptyState
+                      icon={<BookOpen className="h-5 w-5" />}
+                      title={
+                        visibleTasks.length === 0
+                          ? 'Belum ada tugas yang tersedia'
+                          : 'Tidak ada tugas pada kategori ini'
+                      }
+                      description={
+                        visibleTasks.length === 0
+                          ? 'Rekap siswa akan tampil setelah tugas kelas ditambahkan.'
+                          : 'Pilih filter lain untuk melihat daftar tugas siswa.'
+                      }
+                    />
                   ) : (
                     <div className="divide-y divide-[#E5E5E5]/70 dark:divide-[#333333]">
                       {studentRecap.rows.map(({ task, isDone }) => {

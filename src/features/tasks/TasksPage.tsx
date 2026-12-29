@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Archive, Edit2, Eye, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { Archive, BookOpen, Edit2, Eye, Plus, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { SkeletonList, SkeletonSection } from '../../components/ui/Skeleton';
 import { MASTER_DATA, getAllInstructors } from '../../config/masterData';
 import type { TaskRecord, TaskWithMetrics } from '../../types';
 import { formatDateId, getDeadlineInfo } from '../../utils/format';
@@ -8,6 +11,9 @@ interface TasksPageProps {
   tasks: TaskWithMetrics[];
   adminMode: boolean;
   connected: boolean;
+  loading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   onOpenTask: (taskId: string) => void;
   onCreateTask: () => void;
   onEditTask: (task: TaskRecord) => void;
@@ -20,6 +26,9 @@ export function TasksPage({
   tasks,
   adminMode,
   connected,
+  loading = false,
+  error = null,
+  onRetry,
   onOpenTask,
   onCreateTask,
   onEditTask,
@@ -155,26 +164,44 @@ export function TasksPage({
 
       {/* Daftar Tugas */}
       <div className="overflow-hidden rounded-xl border border-[#E5E5E5] bg-white dark:border-[#333333] dark:bg-[#222222]">
-        {filtered.length === 0 ? (
-          <div className="p-12 text-center">
-            <p className="text-sm font-medium text-[#171717] dark:text-white">
-              {!connected
-                ? 'Google Spreadsheet belum dikonfigurasi.'
-                : lifecycleTab === 'ARCHIVED'
-                  ? 'Belum ada tugas yang diarsipkan.'
-                  : 'Belum ada tugas yang ditemukan.'}
-            </p>
-            {adminMode && lifecycleTab === 'ACTIVE' && connected && (
-              <button
-                type="button"
-                onClick={onCreateTask}
-                className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#D71920] px-4 py-2 text-sm font-medium text-white hover:bg-[#B5121B] dark:bg-[#EF4444] dark:hover:bg-[#B91C1C]"
-              >
-                <Plus className="h-4 w-4" />
-                Buat Tugas Pertama
-              </button>
-            )}
+        {loading ? (
+          <SkeletonSection label="Memuat daftar tugas..." className="p-2">
+            <SkeletonList rows={5} className="border-0" />
+          </SkeletonSection>
+        ) : error && tasks.length === 0 ? (
+          <div className="p-4">
+            <ErrorState message={error} onRetry={onRetry} />
           </div>
+        ) : filtered.length === 0 ? (
+          <EmptyState
+            icon={<BookOpen className="h-5 w-5" />}
+            title={
+              !connected
+                ? 'Data tugas belum tersedia'
+                : lifecycleTab === 'ARCHIVED'
+                  ? 'Belum ada tugas yang diarsipkan'
+                  : 'Belum ada tugas yang ditemukan'
+            }
+            description={
+              !connected
+                ? 'Koneksi data kelas belum aktif saat ini.'
+                : lifecycleTab === 'ARCHIVED'
+                  ? 'Tugas yang diarsipkan akan tampil di sini.'
+                  : 'Coba ubah filter pencarian atau tambahkan tugas baru.'
+            }
+            action={
+              adminMode && lifecycleTab === 'ACTIVE' && connected ? (
+                <button
+                  type="button"
+                  onClick={onCreateTask}
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#D71920] px-4 py-2 text-sm font-medium text-white hover:bg-[#B5121B] dark:bg-[#EF4444] dark:hover:bg-[#B91C1C]"
+                >
+                  <Plus className="h-4 w-4" />
+                  Buat Tugas Pertama
+                </button>
+              ) : undefined
+            }
+          />
         ) : (
           <>
             {/* Mobile Card List */}

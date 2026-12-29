@@ -9,6 +9,7 @@ import {
   User,
   UserPlus,
 } from 'lucide-react';
+import { SkeletonSection, SkeletonTable } from '../../components/ui/Skeleton';
 import { databaseRepository } from '../../services/database';
 import type {
   AdminUserPublic,
@@ -481,9 +482,9 @@ export function AdminAccountsPage({
               </div>
 
               {loading ? (
-                <div className="p-10 text-center text-sm text-[#737373] dark:text-[#A3A3A3]">
-                  Memuat daftar admin...
-                </div>
+                <SkeletonSection label="Memuat daftar admin..." className="p-2">
+                  <SkeletonTable rows={4} cols={5} className="border-0" />
+                </SkeletonSection>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
